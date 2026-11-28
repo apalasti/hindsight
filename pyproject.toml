@@ -1,0 +1,7 @@
+[project]
+name = "hindsight"
+version = "0.1.0"
+description = "Analyze your past chess games to find patterns of improvement and recurring mistakes over time."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = []
