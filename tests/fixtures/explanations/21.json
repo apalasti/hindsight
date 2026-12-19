@@ -16,7 +16,7 @@
         },
         {
           "type": "text",
-          "text": "White has *not castled*, so White can push the g-pawn. [12.g4](move:g4) aims [g5](sq:g5) at the knight, and White's rook comes to the g-file behind it."
+          "text": "White has *not castled*, so White can push the g-pawn. [12.g4](move:Qc7,g4) aims [g5](sq:g5) at the knight, and White's rook comes to the g-file behind it."
         },
         {
           "type": "text",
@@ -27,6 +27,7 @@
           "id": "punish",
           "label": "How White punishes it",
           "moves": [
+            { "san": "Qc7" },
             { "san": "g4", "note": "Threatens [g5](sq:g5)." },
             { "san": "a5", "weak": true },
             { "san": "g5" }
@@ -40,13 +41,13 @@
       "blocks": [
         {
           "type": "text",
-          "text": "[11...a5](move:a5) keeps your queen on [d8](sq:d8), so the [f6](sq:f6) knight keeps three guards. The pawn goes for [...a4](move:a5,Bb3,a4) against the [b3](sq:b3) bishop. Now [12.g4](move:a5,g4) does not work: the engine prefers your side after it."
+          "text": "[11...a5](move:a5) keeps your queen on [d8](sq:d8), so the [f6](sq:f6) knight keeps three guards. The pawn goes for [...a4](move:a5,Ng3,a4) against the [b3](sq:b3) bishop. Now [12.g4](move:a5,g4) does not work: the engine prefers your side after it."
         },
         {
           "type": "line",
           "id": "best",
           "label": "White's best",
-          "moves": [{ "san": "a5" }, { "san": "Bb3" }, { "san": "a4" }]
+          "moves": [{ "san": "a5" }, { "san": "Ng3" }, { "san": "a4" }]
         }
       ]
     }

@@ -9,6 +9,7 @@ import {
 import type { Marks } from "@/board/marks";
 import type { Explanation } from "@/api/types";
 import type { Best } from "@/engine/view";
+import type { Ref } from "./rail/ref";
 
 export type Nav = "start" | "back" | "forward" | "end";
 type Cursor = { ply: number; step: number };
@@ -27,6 +28,8 @@ export type Action =
   | { type: "pieceMove"; from: Key; to: Key }
   | { type: "selectLine"; step: number }
   | { type: "playLine"; sans: string[] }
+  | { type: "playPath"; from: number; sans: string[] }
+  | { type: "showLine"; from: number; sans: string[] }
   | { type: "flip" };
 
 export function initReview({
@@ -63,6 +66,56 @@ function extendLine(state: ReviewState, sans: string[]): ReviewState {
     ...state,
     line: { from, sans: all, positions: playFrom(state.game[from].fen, all) },
     cursor: { ply: from, step: kept.length + 1 },
+  };
+}
+
+function tryPlay(
+  state: ReviewState,
+  from: number,
+  sans: string[],
+): Position[] | null {
+  try {
+    return playFrom(state.game[from].fen, sans);
+  } catch {
+    return null;
+  }
+}
+
+function playPath(
+  state: ReviewState,
+  from: number,
+  sans: string[],
+): ReviewState {
+  const positions = tryPlay(state, from, sans);
+  if (positions === null) return state;
+  let k = 0;
+  while (
+    k < sans.length &&
+    positions[k + 1].san === state.game[from + k + 1]?.san
+  )
+    k++;
+  const ply = from + k;
+  if (k === sans.length)
+    return { ...state, line: null, cursor: { ply, step: 0 } };
+  const rest = sans.slice(k);
+  return {
+    ...state,
+    line: { from: ply, sans: rest, positions: positions.slice(k) },
+    cursor: { ply, step: rest.length },
+  };
+}
+
+function showLine(
+  state: ReviewState,
+  from: number,
+  sans: string[],
+): ReviewState {
+  const positions = tryPlay(state, from, sans);
+  if (positions === null) return state;
+  return {
+    ...state,
+    line: { from, sans, positions },
+    cursor: { ply: from, step: 1 },
   };
 }
 
@@ -103,6 +156,10 @@ export function reviewReducer(state: ReviewState, action: Action): ReviewState {
     }
     case "playLine":
       return action.sans.length === 0 ? state : extendLine(state, action.sans);
+    case "playPath":
+      return playPath(state, action.from, action.sans);
+    case "showLine":
+      return showLine(state, action.from, action.sans);
     case "flip":
       return {
         ...state,
@@ -128,11 +185,60 @@ export function moveListView(state: ReviewState): {
   };
 }
 
-export function boardMarks(_state: ReviewState, best: Best | null): Marks {
-  return {
-    arrows: best ? [{ from: best.from, to: best.to, kind: "ghost" }] : [],
-    squares: [],
-  };
+export type Target = { from: number; sans: string[]; arrow: [Key, Key] };
+export type Hover =
+  { kind: "move"; from: Key; to: Key } | { kind: "square"; square: Key };
+
+export function refTarget(
+  state: ReviewState,
+  explanation: Explanation,
+  ref: Ref,
+): Target | null {
+  let from: number;
+  let sans: string[];
+  if (ref.kind === "path") {
+    from = explanation.ply;
+    sans = ref.sans;
+  } else if (ref.kind === "game") {
+    if (ref.ply < 0 || ref.ply >= state.game.length - 1) return null;
+    from = 0;
+    sans = state.game.slice(1, ref.ply + 2).map((p) => p.san as string);
+  } else {
+    return null;
+  }
+  const positions = tryPlay(state, from, sans);
+  const arrow = positions?.[positions.length - 1].lastMove;
+  return arrow ? { from, sans, arrow } : null;
+}
+
+export function linePressed(
+  state: ReviewState,
+  from: number,
+  sans: string[],
+): boolean {
+  const { line } = state;
+  return (
+    line !== null &&
+    line.from === from &&
+    line.sans.length === sans.length &&
+    line.sans.every((san, i) => san === sans[i])
+  );
+}
+
+export function boardMarks(
+  _state: ReviewState,
+  best: Best | null,
+  hover: Hover | null = null,
+): Marks {
+  const arrows: Marks["arrows"] = best
+    ? [{ from: best.from, to: best.to, kind: "ghost" }]
+    : [];
+  const squares: Marks["squares"] = [];
+  if (hover?.kind === "move")
+    arrows.push({ from: hover.from, to: hover.to, kind: "ref" });
+  if (hover?.kind === "square")
+    squares.push({ square: hover.square, kind: "hover" });
+  return { arrows, squares };
 }
 
 export function ownerOf(

@@ -15,6 +15,7 @@ import {
   moveListView,
   railView,
   reviewReducer,
+  type Hover,
 } from "./state";
 import { Rail } from "./rail/Rail";
 import { GameInfo } from "./GameInfo";
@@ -80,7 +81,11 @@ function Review({
     () => railView(state, explanations),
     [state, explanations],
   );
-  const marks = useMemo(() => boardMarks(state, best), [state, best]);
+  const [hover, setHover] = useState<Hover | null>(null);
+  const marks = useMemo(
+    () => boardMarks(state, best, hover),
+    [state, best, hover],
+  );
 
   return (
     <ReviewLayout
@@ -121,7 +126,15 @@ function Review({
           <Controls dispatch={dispatch} />
         </>
       }
-      right={<Rail view={rail} game={game} />}
+      right={
+        <Rail
+          view={rail}
+          game={game}
+          state={state}
+          dispatch={dispatch}
+          setHover={setHover}
+        />
+      }
     />
   );
 }

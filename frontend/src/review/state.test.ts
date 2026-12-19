@@ -6,9 +6,11 @@ import {
   boardMarks,
   currentPosition,
   initReview,
+  linePressed,
   moveListView,
   ownerOf,
   railView,
+  refTarget,
   reviewReducer,
   type Action,
   type Nav,
@@ -413,5 +415,139 @@ describe("railView", () => {
       explanation,
     });
     expect(railView(at(25), [explanation])).toEqual({ kind: "empty" });
+  });
+});
+
+describe("references", () => {
+  const e21 = expl(21);
+  const play = (state: ReviewState, sans: string[]) =>
+    reviewReducer(state, { type: "playPath", from: 21, sans });
+  const show = (state: ReviewState, sans: string[]) =>
+    reviewReducer(state, { type: "showLine", from: 21, sans });
+  const best = ["a5", "Ng3", "a4"];
+
+  it("plays a path made only of game moves by advancing the game", () => {
+    const state = play(at(21), ["Qc7"]);
+    expect(state.line).toBeNull();
+    expect(state.cursor).toEqual({ ply: 22, step: 0 });
+    expect(ownerOf(state, [e21])).toBe(e21);
+  });
+
+  it("advances the game over the leading game moves, then opens a line", () => {
+    const state = play(at(21), ["Qc7", "g4"]);
+    expect(state.line?.from).toBe(22);
+    expect(state.line?.sans).toEqual(["g4"]);
+    expect(state.cursor).toEqual({ ply: 22, step: 1 });
+    expect(ownerOf(state, [e21])).toBe(e21);
+  });
+
+  it("opens a line from the Explanation's position when the first move leaves the game", () => {
+    const state = play(at(21), best);
+    expect(state.line?.from).toBe(21);
+    expect(state.cursor).toEqual({ ply: 21, step: 3 });
+    expect(currentPosition(state).san).toBe("a4");
+    expect(currentPosition(state).lastMove).toEqual(["a5", "a4"]);
+    expect(railView(state, [e21])).toEqual({
+      kind: "explanation",
+      explanation: e21,
+    });
+  });
+
+  it("plays a path from the Explanation's position wherever the board is", () => {
+    const state = play(at(30), ["Qc7"]);
+    expect(state.line).toBeNull();
+    expect(state.cursor.ply).toBe(22);
+  });
+
+  it("resolves a game move to the path of game moves up to it", () => {
+    const target = refTarget(at(21), e21, { kind: "game", ply: 5 });
+    expect(target?.from).toBe(0);
+    expect(target?.sans).toEqual(long.slice(0, 6));
+    expect(target?.arrow).toEqual(["f8", "c5"]);
+    const state = reviewReducer(at(21), {
+      type: "playPath",
+      from: target!.from,
+      sans: target!.sans,
+    });
+    expect(state.line).toBeNull();
+    expect(state.cursor.ply).toBe(6);
+    expect(ownerOf(state, [e21])).toBe(e21);
+  });
+
+  it("resolves a path to the arrow of its last move", () => {
+    expect(
+      refTarget(at(21), e21, { kind: "path", sans: ["Qc7", "g4"] })?.arrow,
+    ).toEqual(["g2", "g4"]);
+  });
+
+  it("gives nothing for a game move outside the game", () => {
+    expect(refTarget(at(21), e21, { kind: "game", ply: 32 })).toBeNull();
+    expect(refTarget(at(21), e21, { kind: "game", ply: 31 })).not.toBeNull();
+  });
+
+  it("leaves the state alone for an illegal path", () => {
+    const state = at(21);
+    expect(play(state, ["Qc7", "Qh1"])).toBe(state);
+    expect(refTarget(state, e21, { kind: "path", sans: ["g4"] })).toBeNull();
+  });
+
+  it("shows a line at its first move, and it stays pressed while the Player walks it", () => {
+    let state = show(at(30), best);
+    expect(state.cursor).toEqual({ ply: 21, step: 1 });
+    for (const step of [1, 2, 3, 0])
+      expect(
+        linePressed(
+          reviewReducer(state, { type: "selectLine", step }),
+          21,
+          best,
+        ),
+      ).toBe(true);
+    state = reviewReducer(state, { type: "nav", to: "end" });
+    expect(linePressed(state, 21, best)).toBe(true);
+    expect(linePressed(state, 21, ["a5", "Ng3"])).toBe(false);
+    expect(linePressed(state, 22, best)).toBe(false);
+    expect(linePressed(at(21), 21, best)).toBe(false);
+  });
+
+  it("keeps the Explanation when a line is shown", () => {
+    expect(ownerOf(show(at(21), best), [e21])).toBe(e21);
+  });
+
+  it("shows a line that repeats the game as a line", () => {
+    const state = show(at(21), ["Qc7", "Ng3"]);
+    expect(state.line?.sans).toEqual(["Qc7", "Ng3"]);
+    expect(state.cursor).toEqual({ ply: 21, step: 1 });
+  });
+
+  it("brings a pressed line back to its first move on a second click", () => {
+    const once = show(at(21), best);
+    const later = reviewReducer(once, { type: "nav", to: "end" });
+    expect(show(later, best)).toEqual(once);
+    expect(linePressed(show(later, best), 21, best)).toBe(true);
+  });
+
+  it("releases the badge when a piece move cuts the line, or another badge replaces it", () => {
+    const state = show(at(21), best);
+    const cut = act(state, move("g2", "g4"));
+    expect(linePressed(cut, 21, best)).toBe(false);
+    const other = show(state, ["Qc7", "g4"]);
+    expect(linePressed(other, 21, best)).toBe(false);
+    expect(linePressed(other, 21, ["Qc7", "g4"])).toBe(true);
+  });
+
+  it("leaves the state alone for an illegal line", () => {
+    const state = at(21);
+    expect(show(state, ["g4"])).toBe(state);
+  });
+});
+
+describe("boardMarks with a hover", () => {
+  it("draws an orange arrow for a move and a square fill for a square", () => {
+    expect(
+      boardMarks(fresh(), null, { kind: "move", from: "a7", to: "a5" }).arrows,
+    ).toEqual([{ from: "a7", to: "a5", kind: "ref" }]);
+    expect(boardMarks(fresh(), null, { kind: "square", square: "d8" })).toEqual(
+      { arrows: [], squares: [{ square: "d8", kind: "hover" }] },
+    );
   });
 });

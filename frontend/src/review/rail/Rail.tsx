@@ -1,12 +1,31 @@
 import type { Review } from "@/api/types";
-import type { RailView } from "../state";
+import type { Dispatch } from "react";
+import type { Action, Hover, RailView, ReviewState } from "../state";
 import { ExplanationView } from "./ExplanationView";
 
-export function Rail({ view, game }: { view: RailView; game: Review["game"] }) {
+export function Rail({
+  view,
+  game,
+  state,
+  dispatch,
+  setHover,
+}: {
+  view: RailView;
+  game: Review["game"];
+  state: ReviewState;
+  dispatch: Dispatch<Action>;
+  setHover: (hover: Hover | null) => void;
+}) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-panel">
       {view.kind === "explanation" && (
-        <ExplanationView explanation={view.explanation} game={game} />
+        <ExplanationView
+          explanation={view.explanation}
+          game={game}
+          state={state}
+          dispatch={dispatch}
+          setHover={setHover}
+        />
       )}
       {view.kind === "start" && <StartText />}
     </div>

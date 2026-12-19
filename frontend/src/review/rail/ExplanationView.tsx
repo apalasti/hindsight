@@ -1,3 +1,5 @@
+import { useEffect, useMemo } from "react";
+import type { Dispatch } from "react";
 import type { Explanation, Review } from "@/api/types";
 import {
   Tooltip,
@@ -5,28 +7,69 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { clockLine, moveLabel } from "../explanation";
+import {
+  linePressed,
+  refTarget,
+  type Action,
+  type Hover,
+  type ReviewState,
+} from "../state";
 import { Md } from "./Md";
+import { RefContext, type RefApi } from "./RefContext";
 import { RailHeading } from "./RailHeading";
 
 const FADE = "linear-gradient(to bottom, #000 calc(100% - 28px), transparent)";
 
-function LineBadge({ label }: { label: string }) {
+function LineBadge({
+  label,
+  pressed,
+  onClick,
+}: {
+  label: string;
+  pressed: boolean;
+  onClick: () => void;
+}) {
   return (
-    <span className="-mt-0.5 mr-1.5 mb-3 inline-block rounded-[4px] border border-line-2 py-[3px] pr-2.5 pl-2 text-[12.5px] leading-[18px] font-medium">
-      ▸ {label}
-    </span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-pressed={pressed}
+          onClick={onClick}
+          className="-mt-0.5 mr-1.5 mb-3 inline-block cursor-pointer rounded-[4px] border border-line-2 py-[3px] pr-2.5 pl-2 text-[12.5px] leading-[18px] font-medium hover:border-[#5a554d] hover:bg-panel-2 aria-pressed:border-primary aria-pressed:bg-accent-bg aria-pressed:text-strong aria-pressed:shadow-[inset_0_1px_3px_rgba(0,0,0,.35)]"
+        >
+          ▸ {label}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Insert this line in the move list</TooltipContent>
+    </Tooltip>
   );
 }
 
 export function ExplanationView({
   explanation,
   game,
+  state,
+  dispatch,
+  setHover,
 }: {
   explanation: Explanation;
   game: Review["game"];
+  state: ReviewState;
+  dispatch: Dispatch<Action>;
+  setHover: (hover: Hover | null) => void;
 }) {
+  useEffect(() => () => setHover(null), [explanation.id, setHover]);
+  const api = useMemo<RefApi>(
+    () => ({
+      resolve: (ref) => refTarget(state, explanation, ref),
+      hover: setHover,
+      play: (t) => dispatch({ type: "playPath", from: t.from, sans: t.sans }),
+    }),
+    [state, explanation, setHover, dispatch],
+  );
   return (
-    <>
+    <RefContext.Provider value={api}>
       <header className="flex flex-col gap-0.5 border-b border-line px-5 pt-4 pb-3.5">
         <RailHeading
           word="Explanation"
@@ -59,12 +102,27 @@ export function ExplanationView({
                   <Md text={block.text} />
                 </div>
               ) : (
-                <LineBadge key={block.id} label={block.label} />
+                <LineBadge
+                  key={block.id}
+                  label={block.label}
+                  pressed={linePressed(
+                    state,
+                    explanation.ply,
+                    block.moves.map((m) => m.san),
+                  )}
+                  onClick={() =>
+                    dispatch({
+                      type: "showLine",
+                      from: explanation.ply,
+                      sans: block.moves.map((m) => m.san),
+                    })
+                  }
+                />
               ),
             )}
           </section>
         ))}
       </div>
-    </>
+    </RefContext.Provider>
   );
 }
