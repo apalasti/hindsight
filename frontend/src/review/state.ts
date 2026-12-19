@@ -291,6 +291,18 @@ export function ownerOf(
   );
 }
 
+export type Anchor = { ply: number | null; explanation: string | null };
+
+export function feedbackAnchor(
+  state: ReviewState,
+  explanations: Explanation[],
+): Anchor {
+  return {
+    ply: state.line ? null : state.cursor.ply,
+    explanation: ownerOf(state, explanations)?.id ?? null,
+  };
+}
+
 export type RailView =
   | { kind: "explanation"; explanation: Explanation }
   | { kind: "start" }

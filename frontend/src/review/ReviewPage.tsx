@@ -11,6 +11,7 @@ import { useReviewKeys } from "./keys";
 import {
   boardMarks,
   currentPosition,
+  feedbackAnchor,
   initReview,
   momentPly,
   moveListView,
@@ -97,6 +98,10 @@ function Review({
     () => railView(state, explanations),
     [state, explanations],
   );
+  const anchor = useMemo(
+    () => feedbackAnchor(state, explanations),
+    [state, explanations],
+  );
   const [hover, setHover] = useState<Hover | null>(null);
   const marks = useMemo(
     () => boardMarks(state, best, hover),
@@ -150,6 +155,8 @@ function Review({
       right={
         <Rail
           view={rail}
+          gameId={game.id}
+          anchor={anchor}
           moments={moments}
           game={game}
           state={state}

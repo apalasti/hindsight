@@ -27,6 +27,7 @@ export async function fetchJson<T>(
     }
     throw new ApiError(response.status, detail);
   }
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 

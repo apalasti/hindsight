@@ -68,11 +68,18 @@ class Review(Camel):
     explanations: list[dict[str, Any]]
 
 
+def game_folder(games: Path, id: str) -> Path:
+    """The folder of a game; raise GameNotFoundError if id is bad or game.pgn is missing."""
+    folder = games / id
+    if not re.fullmatch(r"[A-Za-z0-9]+", id) or not (folder / "game.pgn").is_file():
+        raise GameNotFoundError(id)
+    return folder
+
+
 def load_review(games: Path, id: str, player: str | None) -> Review:
     """Read games/<id>/game.pgn into a Review."""
-    path = games / id / "game.pgn"
-    if not re.fullmatch(r"[A-Za-z0-9]+", id) or not path.is_file():
-        raise GameNotFoundError(id)
+    folder = game_folder(games, id)
+    path = folder / "game.pgn"
     file = f"{id}/game.pgn"
     try:
         game = Game.from_pgn(str(path), player)

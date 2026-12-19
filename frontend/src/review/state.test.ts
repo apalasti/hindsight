@@ -4,6 +4,7 @@ import type { Explanation } from "@/api/types";
 import type { Color } from "@/chess/position";
 import {
   boardMarks,
+  feedbackAnchor,
   currentPosition,
   initReview,
   linePressed,
@@ -423,6 +424,36 @@ describe("railView", () => {
       explanation,
     });
     expect(railView(at(25), [explanation])).toEqual({ kind: "empty" });
+  });
+});
+
+describe("feedbackAnchor", () => {
+  const e21 = expl(21);
+
+  it("is the start with no Explanation at the start", () => {
+    expect(feedbackAnchor(at(0), [e21])).toEqual({
+      ply: 0,
+      explanation: null,
+    });
+  });
+
+  it("is the game ply and the owner on an explained ply", () => {
+    expect(feedbackAnchor(at(22), [e21])).toEqual({
+      ply: 22,
+      explanation: e21.id,
+    });
+  });
+
+  it("has no ply inside a line but keeps the owner", () => {
+    const state = reviewReducer(at(21), {
+      type: "playPath",
+      from: 21,
+      sans: ["Qc7", "g4"],
+    });
+    expect(feedbackAnchor(state, [e21])).toEqual({
+      ply: null,
+      explanation: e21.id,
+    });
   });
 });
 

@@ -2,15 +2,19 @@ import type { Moment, Review } from "@/api/types";
 import type { Dispatch } from "react";
 import {
   nextMoment,
+  type Anchor,
   type Action,
   type Hover,
   type RailView,
   type ReviewState,
 } from "../state";
 import { ExplanationView } from "./ExplanationView";
+import { FeedbackStrip } from "./FeedbackStrip";
 
 export function Rail({
   view,
+  gameId,
+  anchor,
   moments,
   game,
   state,
@@ -18,6 +22,8 @@ export function Rail({
   setHover,
 }: {
   view: RailView;
+  gameId: string;
+  anchor: Anchor;
   moments: Moment[];
   game: Review["game"];
   state: ReviewState;
@@ -30,18 +36,22 @@ export function Rail({
       : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-panel">
-      {view.kind === "explanation" && (
-        <ExplanationView
-          explanation={view.explanation}
-          moment={moment}
-          next={moment && nextMoment(moments, moment.ply)}
-          game={game}
-          state={state}
-          dispatch={dispatch}
-          setHover={setHover}
-        />
-      )}
-      {view.kind === "start" && <StartText />}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {view.kind === "explanation" && (
+          <ExplanationView
+            explanation={view.explanation}
+            moment={moment}
+            next={moment && nextMoment(moments, moment.ply)}
+            game={game}
+            state={state}
+            dispatch={dispatch}
+            setHover={setHover}
+          />
+        )}
+        {view.kind === "start" && <StartText />}
+        {view.kind === "empty" && <div className="flex-1" />}
+      </div>
+      <FeedbackStrip gameId={gameId} anchor={anchor} />
     </div>
   );
 }

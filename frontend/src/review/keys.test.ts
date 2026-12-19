@@ -42,6 +42,8 @@ describe("keyAction", () => {
     [{ tagName: "SELECT" }],
     [{ tagName: "DIV", isContentEditable: true }],
   ])("ignores a key typed into %o", (target) => {
-    expect(press("f", { target: target as unknown as EventTarget })).toBeNull();
+    const typing = { target: target as unknown as EventTarget };
+    expect(press("f", typing)).toBeNull();
+    expect(press("ArrowLeft", typing)).toBeNull();
   });
 });
