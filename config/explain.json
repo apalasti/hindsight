@@ -1,0 +1,8 @@
+{
+  "player": "palastiandras",
+  "base_url": "https://ollama.com/v1",
+  "model": "deepseek-v4.1-flash",
+  "reasoning_effort": "high",
+  "max_tokens": 32000,
+  "timeout": 900
+}

@@ -1,0 +1,65 @@
+import inspect
+import shutil
+from pathlib import Path
+
+import pytest
+
+from hindsight.explain.config import Config
+from hindsight.explain.engine import Engine
+from hindsight.explain.game import Game
+from hindsight.explain.tools import tools
+
+PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
+PLY = 13
+STOCKFISH = shutil.which("stockfish")
+CONFIG = Config(top_lines=2, line_plies=4)
+
+pytestmark = pytest.mark.skipif(not PGN.exists(), reason="test game missing")
+
+
+@pytest.fixture
+def game() -> Game:
+    return Game.from_pgn(str(PGN), player="palastiandras")
+
+
+def test_names_and_signatures(game: Game, tmp_path: Path) -> None:
+    with Engine("stockfish", 8, 1, str(tmp_path / "c.json")) as engine:
+        found = tools(game, engine, PLY, CONFIG)
+    assert [t.__name__ for t in found] == ["engine_line", "board_facts"]
+    for t in found:
+        assert list(inspect.signature(t).parameters) == ["path"]
+        assert t.__doc__
+
+
+def test_board_facts(game: Game, tmp_path: Path) -> None:
+    with Engine("stockfish", 8, 1, str(tmp_path / "c.json")) as engine:
+        board_facts = tools(game, engine, PLY, CONFIG)[1]
+        text = board_facts(["b5"])
+        start = board_facts([])
+        bad = board_facts(["b5", "Qxh7"])
+    assert "White to move" in text
+    assert "Bc4: attacked by b5" in text
+    assert "Black to move" in start
+    assert bad.startswith("error:")
+    assert "Qxh7" in bad
+    assert "Legal moves" in bad
+
+
+@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
+def test_engine_line(game: Game, tmp_path: Path) -> None:
+    with Engine(STOCKFISH, 8, 1, str(tmp_path / "c.json")) as engine:
+        engine_line = tools(game, engine, PLY, CONFIG)[0]
+        text = engine_line(["b5", "Bb3"])
+        bad = engine_line(["e4"])
+    assert "depth 8" in text
+    assert (
+        len([row for row in text.splitlines() if row.startswith("  ")])
+        == CONFIG.top_lines
+    )
+    sans = [
+        [t for t in r.split()[1:] if not t[0].isdigit()] for r in text.splitlines()[1:]
+    ]
+    assert max(len(s) for s in sans) == CONFIG.line_plies
+    assert "8..." in text
+    assert bad.startswith("error:")
+    assert "e4" in bad

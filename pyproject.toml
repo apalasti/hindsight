@@ -4,4 +4,21 @@ version = "0.1.0"
 description = "Analyze your past chess games to find patterns of improvement and recurring mistakes over time."
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "chess>=2.0.0",
+    "opentelemetry-sdk>=1.46.1",
+    "pydantic-ai-slim[openai]>=2.81.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff.lint]
+extend-select = ["PT", "DTZ", "RET", "PERF", "C4", "SIM", "UP", "W", "PTH", "N"]
