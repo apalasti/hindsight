@@ -163,3 +163,54 @@ def assert_broken_explanation(client: TestClient, name: str) -> None:
     response = client.get(f"/api/games/{ID}")
     assert response.status_code == 500
     assert response.json()["detail"].startswith(f"{ID}/explanations/{name}: ")
+
+
+def write_moments(games: Path, data: object) -> None:
+    text = data if isinstance(data, str) else json.dumps(data)
+    (games / ID / "moments.json").write_text(text)
+
+
+def test_moments_come_sorted_by_ply(client: TestClient, games: Path) -> None:
+    for ply, move in [(13, "b5"), (15, "d6"), (21, "Qc7"), (25, "Nh7")]:
+        write_explanation(
+            games, f"{ply}.json", id=f"{ID}:{ply}:{move}", ply=ply, move=move
+        )
+    write_moments(
+        games,
+        [
+            {"ply": 25, "kind": "blunder"},
+            {"ply": 13, "kind": "miss"},
+            {"ply": 21, "kind": "tricky"},
+            {"ply": 15, "kind": "mistake"},
+        ],
+    )
+    moments = client.get(f"/api/games/{ID}").json()["moments"]
+    assert moments == [
+        {"ply": 13, "kind": "miss"},
+        {"ply": 15, "kind": "mistake"},
+        {"ply": 21, "kind": "tricky"},
+        {"ply": 25, "kind": "blunder"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "moments",
+    [
+        [{"ply": 13, "kind": "miss"}],
+        [{"ply": 200, "kind": "miss"}],
+        [{"ply": 21, "kind": "good"}],
+        [{"ply": 21}],
+        [{"ply": 21, "kind": "miss", "extra": 1}],
+        {"ply": 21, "kind": "miss"},
+        [{"ply": 21, "kind": "miss"}, {"ply": 21, "kind": "blunder"}],
+        "not json",
+    ],
+)
+def test_broken_moments_is_broken_file(
+    client: TestClient, games: Path, moments: object
+) -> None:
+    write_explanation(games, "21.json")
+    write_moments(games, moments)
+    response = client.get(f"/api/games/{ID}")
+    assert response.status_code == 500
+    assert response.json()["detail"].startswith(f"{ID}/moments.json: ")

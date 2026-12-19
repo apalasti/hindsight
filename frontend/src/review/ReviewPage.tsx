@@ -12,6 +12,7 @@ import {
   boardMarks,
   currentPosition,
   initReview,
+  momentPly,
   moveListView,
   railView,
   reviewReducer,
@@ -23,7 +24,7 @@ import { MoveList } from "./MoveList";
 import { ReviewLayout } from "./ReviewLayout";
 import { useBoardSize } from "./boardSize";
 
-export function ReviewPage({ id }: { id: string }) {
+export function ReviewPage({ id, m }: { id: string; m?: number }) {
   const { data, error } = useQuery(reviewQuery(id));
 
   if (error instanceof ApiError && error.status === 404) {
@@ -53,19 +54,34 @@ export function ReviewPage({ id }: { id: string }) {
   }
   if (!data) return null;
 
-  return <Review game={data.game} explanations={data.explanations} />;
+  return (
+    <Review
+      game={data.game}
+      moments={data.moments}
+      explanations={data.explanations}
+      m={m}
+    />
+  );
 }
 
 function Review({
   game,
+  moments,
   explanations,
+  m,
 }: {
   game: ReviewData["game"];
+  moments: ReviewData["moments"];
+  m?: number;
   explanations: ReviewData["explanations"];
 }) {
   const [state, dispatch] = useReducer(
     reviewReducer,
-    { sans: game.moves.map((m) => m.san), player: game.player },
+    {
+      sans: game.moves.map((move) => move.san),
+      player: game.player,
+      open: momentPly(moments, m),
+    },
     initReview,
   );
   useReviewKeys(dispatch);
@@ -105,7 +121,12 @@ function Review({
           <MoveList
             moves={game.moves}
             result={game.result}
-            view={moveListView(state)}
+            moments={moments}
+            view={moveListView(
+              state,
+              rail.kind === "explanation" ? rail.explanation : null,
+            )}
+            onOpenMoment={(ply) => dispatch({ type: "openMoment", ply })}
             onSelect={(ply) => dispatch({ type: "select", ply })}
             onSelectLine={(step) => dispatch({ type: "selectLine", step })}
           />
@@ -129,6 +150,7 @@ function Review({
       right={
         <Rail
           view={rail}
+          moments={moments}
           game={game}
           state={state}
           dispatch={dispatch}

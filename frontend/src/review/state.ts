@@ -7,7 +7,7 @@ import {
   type Position,
 } from "@/chess/position";
 import type { Marks } from "@/board/marks";
-import type { Explanation } from "@/api/types";
+import type { Explanation, Moment } from "@/api/types";
 import type { Best } from "@/engine/view";
 import type { Ref } from "./rail/ref";
 
@@ -20,6 +20,7 @@ export type ReviewState = {
   cursor: Cursor;
   orientation: Color;
   anchor: number;
+  pinned: number | null;
 };
 
 export type Action =
@@ -30,23 +31,38 @@ export type Action =
   | { type: "playLine"; sans: string[] }
   | { type: "playPath"; from: number; sans: string[] }
   | { type: "showLine"; from: number; sans: string[] }
+  | { type: "openMoment"; ply: number }
   | { type: "flip" };
 
 export function initReview({
   sans,
   player,
+  open,
 }: {
   sans: string[];
   player: Color;
+  open?: number;
 }): ReviewState {
-  return {
+  const base: ReviewState = {
     game: gamePositions(sans),
     line: null,
     cursor: { ply: 0, step: 0 },
     orientation: player,
     anchor: 0,
+    pinned: null,
   };
+  return open === undefined
+    ? base
+    : reviewReducer(base, { type: "openMoment", ply: open });
 }
+
+export const momentPly = (
+  moments: Moment[],
+  m: number | undefined,
+): number | undefined => (m === undefined ? undefined : moments[m]?.ply);
+
+export const nextMoment = (moments: Moment[], ply: number): Moment | null =>
+  moments.find((moment) => moment.ply > ply) ?? null;
 
 export const currentPosition = (state: ReviewState): Position =>
   state.line
@@ -55,7 +71,13 @@ export const currentPosition = (state: ReviewState): Position =>
 
 function goGame(state: ReviewState, ply: number): ReviewState {
   if (state.line === null && state.cursor.ply === ply) return state;
-  return { ...state, line: null, cursor: { ply, step: 0 }, anchor: ply };
+  return {
+    ...state,
+    line: null,
+    cursor: { ply, step: 0 },
+    anchor: ply,
+    pinned: ply === state.anchor ? state.pinned : null,
+  };
 }
 
 function extendLine(state: ReviewState, sans: string[]): ReviewState {
@@ -160,6 +182,14 @@ export function reviewReducer(state: ReviewState, action: Action): ReviewState {
       return playPath(state, action.from, action.sans);
     case "showLine":
       return showLine(state, action.from, action.sans);
+    case "openMoment":
+      return {
+        ...state,
+        line: null,
+        cursor: { ply: action.ply, step: 0 },
+        anchor: action.ply,
+        pinned: action.ply,
+      };
     case "flip":
       return {
         ...state,
@@ -172,8 +202,12 @@ export function reviewReducer(state: ReviewState, action: Action): ReviewState {
   }
 }
 
-export function moveListView(state: ReviewState): {
+export function moveListView(
+  state: ReviewState,
+  owner: Explanation | null = null,
+): {
   ply: number | null;
+  open: number | null;
   line: { from: number; sans: string[] } | null;
   lineStep: number | null;
 } {
@@ -182,6 +216,7 @@ export function moveListView(state: ReviewState): {
     ply: line === null && cursor.ply > 0 ? cursor.ply : null,
     line: line && { from: line.from, sans: line.sans },
     lineStep: line && cursor.step > 0 ? cursor.step : null,
+    open: owner && owner.ply + 1,
   };
 }
 
@@ -245,6 +280,8 @@ export function ownerOf(
   state: ReviewState,
   explanations: Explanation[],
 ): Explanation | null {
+  const pinned = explanations.find((e) => e.ply === state.pinned);
+  if (pinned) return pinned;
   const near = explanations.filter(
     (e) => e.ply === state.anchor || e.ply === state.anchor - 1,
   );

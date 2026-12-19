@@ -1,26 +1,40 @@
-import type { Review } from "@/api/types";
+import type { Moment, Review } from "@/api/types";
 import type { Dispatch } from "react";
-import type { Action, Hover, RailView, ReviewState } from "../state";
+import {
+  nextMoment,
+  type Action,
+  type Hover,
+  type RailView,
+  type ReviewState,
+} from "../state";
 import { ExplanationView } from "./ExplanationView";
 
 export function Rail({
   view,
+  moments,
   game,
   state,
   dispatch,
   setHover,
 }: {
   view: RailView;
+  moments: Moment[];
   game: Review["game"];
   state: ReviewState;
   dispatch: Dispatch<Action>;
   setHover: (hover: Hover | null) => void;
 }) {
+  const moment =
+    view.kind === "explanation"
+      ? (moments.find((m) => m.ply === view.explanation.ply) ?? null)
+      : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-panel">
       {view.kind === "explanation" && (
         <ExplanationView
           explanation={view.explanation}
+          moment={moment}
+          next={moment && nextMoment(moments, moment.ply)}
           game={game}
           state={state}
           dispatch={dispatch}

@@ -7,7 +7,9 @@ import {
   currentPosition,
   initReview,
   linePressed,
+  momentPly,
   moveListView,
+  nextMoment,
   ownerOf,
   railView,
   refTarget,
@@ -289,12 +291,18 @@ describe("playLine", () => {
 describe("moveListView", () => {
   it("shows the game ply, or the line and its step", () => {
     const at2 = act(fresh(), { type: "select", ply: 2 });
-    expect(moveListView(at2)).toEqual({ ply: 2, line: null, lineStep: null });
+    expect(moveListView(at2)).toEqual({
+      ply: 2,
+      line: null,
+      lineStep: null,
+      open: null,
+    });
     const lined = act(at2, move("d2", "d4"), move("d7", "d5"));
     expect(moveListView(lined)).toEqual({
       ply: null,
       line: { from: 2, sans: ["d4", "d5"] },
       lineStep: 2,
+      open: null,
     });
   });
 });
@@ -549,5 +557,76 @@ describe("boardMarks with a hover", () => {
     expect(boardMarks(fresh(), null, { kind: "square", square: "d8" })).toEqual(
       { arrows: [], squares: [{ square: "d8", kind: "hover" }] },
     );
+  });
+});
+
+describe("moments", () => {
+  const explained = [12, 13].map(expl);
+  const owner = (state: ReviewState) => ownerOf(state, explained)?.ply ?? null;
+  const open = (ply: number): Action => ({ type: "openMoment", ply });
+  const moments = [
+    { ply: 13, kind: "miss" as const },
+    { ply: 20, kind: "blunder" as const },
+  ];
+
+  it("opens the Moment's own Explanation although the one before exists", () => {
+    expect(owner(at(13))).toBe(12);
+    const state = act(at(2), open(13));
+    expect(state.cursor).toEqual({ ply: 13, step: 0 });
+    expect(state.line).toBeNull();
+    expect(owner(state)).toBe(13);
+  });
+
+  it("drops a line", () => {
+    const lined = act(at(13), { type: "playLine", sans: ["a6"] });
+    expect(lined.line).not.toBeNull();
+    const state = act(lined, open(13));
+    expect(state.line).toBeNull();
+    expect(owner(state)).toBe(13);
+  });
+
+  it("keeps the owner while going forward, exploring a line and coming back", () => {
+    const state = act(at(2), open(13));
+    expect(owner(act(state, nav("forward")))).toBe(13);
+    const lined = act(state, { type: "playLine", sans: ["a6"] });
+    expect(owner(lined)).toBe(13);
+    expect(owner(act(lined, nav("back"), nav("back")))).toBe(13);
+  });
+
+  it("ends when the board goes to another game ply", () => {
+    const state = act(at(2), open(13));
+    expect(owner(act(state, nav("back")))).toBe(12);
+    expect(owner(act(state, { type: "select", ply: 30 }))).toBeNull();
+  });
+
+  it("is opened at load by initReview", () => {
+    const loaded = initReview({
+      sans: long,
+      player: "black",
+      open: momentPly(moments, 1),
+    });
+    expect(loaded).toEqual(
+      act(initReview({ sans: long, player: "black" }), open(20)),
+    );
+    const none = initReview({
+      sans: long,
+      player: "black",
+      open: momentPly(moments, 9),
+    });
+    expect(momentPly(moments, 9)).toBeUndefined();
+    expect(none.cursor.ply).toBe(0);
+    expect(owner(none)).toBeNull();
+  });
+
+  it("finds the next Moment by ply", () => {
+    expect(nextMoment(moments, 5)).toBe(moments[0]);
+    expect(nextMoment(moments, 13)).toBe(moments[1]);
+    expect(nextMoment(moments, 20)).toBeNull();
+  });
+
+  it("shades the cell after the owner's ply", () => {
+    const state = act(at(2), open(13));
+    expect(moveListView(state, ownerOf(state, explained)).open).toBe(14);
+    expect(moveListView(at(2), null).open).toBeNull();
   });
 });

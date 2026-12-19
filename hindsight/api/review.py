@@ -4,13 +4,14 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
 
 from hindsight.explain.contract import Explanation
 from hindsight.explain.game import Color, Game
 
 Result = Literal["1-0", "0-1", "1/2-1/2", "*"]
+Kind = Literal["miss", "blunder", "mistake", "tricky"]
 
 
 class GameNotFoundError(Exception):
@@ -52,9 +53,18 @@ class ReviewGame(Camel):
     moves: list[Move]
 
 
+class Moment(Camel):
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid"
+    )
+
+    ply: int
+    kind: Kind
+
+
 class Review(Camel):
     game: ReviewGame
-    moments: list[dict[str, Any]]
+    moments: list[Moment]
     explanations: list[dict[str, Any]]
 
 
@@ -72,6 +82,7 @@ def load_review(games: Path, id: str, player: str | None) -> Review:
     moves = [
         Move(san=san, clock=game.clocks(ply)) for ply, san in enumerate(game.sans())
     ]
+    explanations = load_explanations(games / id / "explanations", id, game)
     return Review(
         game=ReviewGame(
             id=id,
@@ -84,9 +95,35 @@ def load_review(games: Path, id: str, player: str | None) -> Review:
             result=game.result,
             moves=moves,
         ),
-        moments=[],
-        explanations=load_explanations(games / id / "explanations", id, game),
+        moments=load_moments(
+            games / id / "moments.json", id, {e["ply"] for e in explanations}
+        ),
+        explanations=explanations,
     )
+
+
+def load_moments(path: Path, id: str, explained: set[int]) -> list[Moment]:
+    """Read moments.json, sorted by ply."""
+    if not path.is_file():
+        return []
+    file = f"{id}/moments.json"
+    try:
+        moments = TypeAdapter(list[Moment]).validate_json(path.read_text())
+    except (OSError, UnicodeDecodeError) as error:
+        raise BrokenFileError(file, str(error)) from None
+    except ValidationError as error:
+        reason = " ".join(str(error).splitlines()[:3])
+        raise BrokenFileError(file, reason) from None
+    seen: set[int] = set()
+    for moment in moments:
+        if moment.ply in seen:
+            raise BrokenFileError(file, f"two moments at ply {moment.ply}")
+        seen.add(moment.ply)
+        if moment.ply not in explained:
+            raise BrokenFileError(
+                file, f"moment at ply {moment.ply} has no explanation"
+            )
+    return sorted(moments, key=lambda m: m.ply)
 
 
 def load_explanations(folder: Path, id: str, game: Game) -> list[dict[str, Any]]:

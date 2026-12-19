@@ -1,5 +1,11 @@
 import { Fragment, useLayoutEffect, useRef } from "react";
-import type { Review } from "@/api/types";
+import type { Moment, Review } from "@/api/types";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { KIND } from "./kinds";
 import { lineTokens, moveRows } from "@/lib/format";
 import type { moveListView } from "./state";
 
@@ -9,14 +15,18 @@ const cell =
 export function MoveList({
   moves,
   result,
-  view: { ply: current, line, lineStep },
+  moments,
+  view: { ply: current, line, lineStep, open },
   onSelect,
+  onOpenMoment,
   onSelectLine,
 }: {
   moves: Review["game"]["moves"];
   result: Review["game"]["result"];
+  moments: Moment[];
   view: ReturnType<typeof moveListView>;
   onSelect(ply: number): void;
+  onOpenMoment(ply: number): void;
   onSelectLine(step: number): void;
 }) {
   const list = useRef<HTMLDivElement>(null);
@@ -40,19 +50,40 @@ export function MoveList({
     box.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
   }, [targetSelector]);
 
-  const gameCell = (ply: number, san: string | undefined) =>
-    san === undefined ? (
-      <div className={cell} />
-    ) : (
+  const gameCell = (ply: number, san: string | undefined) => {
+    if (san === undefined) return <div className={cell} />;
+    const moment = moments.find((m) => m.ply === ply - 1);
+    const state =
+      current === ply
+        ? "bg-accent-bg font-semibold text-strong"
+        : moment && open === ply
+          ? "bg-panel-2"
+          : "";
+    return (
       <button
         type="button"
         data-ply={ply}
-        onClick={() => onSelect(ply)}
-        className={`${cell} cursor-pointer text-left ${current === ply ? "bg-accent-bg font-semibold text-strong" : ""}`}
+        onClick={() => (moment ? onOpenMoment(ply - 1) : onSelect(ply))}
+        className={`${cell} cursor-pointer text-left ${moment ? "justify-between" : ""} ${state}`}
       >
         {san}
+        {moment && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className={`grid size-[17px] place-items-center rounded-full text-[10px] font-extrabold tracking-[-.5px] ${KIND[moment.kind].icon}`}
+              >
+                {KIND[moment.kind].glyph}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {KIND[moment.kind].label} · click to open
+            </TooltipContent>
+          </Tooltip>
+        )}
       </button>
     );
+  };
 
   const lineBlock = line && (
     <div className="ml-[38px] border-l-2 border-line-2 bg-sunk py-[6px] pr-[10px] pb-[7px] pl-[14px] text-[13px] leading-[1.7] text-faint">

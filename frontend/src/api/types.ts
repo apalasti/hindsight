@@ -24,6 +24,8 @@ export type Explanation = {
   by: { model: string; engine: string; depth: number };
 };
 
+export type Moment = { ply: number; kind: Kind };
+
 export type Side = { name: string; rating: number | null };
 
 export type Result = "1-0" | "0-1" | "1/2-1/2" | "*";
@@ -40,6 +42,6 @@ export type Review = {
     result: Result;
     moves: { san: string; clock: number | null }[];
   };
-  moments: { ply: number; kind: Kind }[];
+  moments: Moment[];
   explanations: Explanation[];
 };

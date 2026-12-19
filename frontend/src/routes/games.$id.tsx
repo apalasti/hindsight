@@ -11,5 +11,6 @@ export const Route = createFileRoute("/games/$id")({
 
 function Page() {
   const { id } = Route.useParams();
-  return <ReviewPage id={id} />;
+  const { m } = Route.useSearch();
+  return <ReviewPage id={id} m={m} />;
 }

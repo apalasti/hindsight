@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import type { Dispatch } from "react";
-import type { Explanation, Review } from "@/api/types";
+import type { Explanation, Moment, Review } from "@/api/types";
+import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -14,6 +15,7 @@ import {
   type Hover,
   type ReviewState,
 } from "../state";
+import { EXPLAIN, KIND } from "../kinds";
 import { Md } from "./Md";
 import { RefContext, type RefApi } from "./RefContext";
 import { RailHeading } from "./RailHeading";
@@ -48,12 +50,16 @@ function LineBadge({
 
 export function ExplanationView({
   explanation,
+  moment,
+  next,
   game,
   state,
   dispatch,
   setHover,
 }: {
   explanation: Explanation;
+  moment: Moment | null;
+  next: Moment | null;
   game: Review["game"];
   state: ReviewState;
   dispatch: Dispatch<Action>;
@@ -72,10 +78,10 @@ export function ExplanationView({
     <RefContext.Provider value={api}>
       <header className="flex flex-col gap-0.5 border-b border-line px-5 pt-4 pb-3.5">
         <RailHeading
-          word="Explanation"
-          dot="explain"
+          word={moment ? "Analysis" : "Explanation"}
+          dot={moment ? KIND[moment.kind].dot : EXPLAIN.dot}
           label={moveLabel(explanation.ply, explanation.move)}
-          tooltip="Explanation"
+          tooltip={moment ? KIND[moment.kind].label : EXPLAIN.label}
         />
         <Tooltip>
           <TooltipTrigger asChild>
@@ -123,6 +129,21 @@ export function ExplanationView({
           </section>
         ))}
       </div>
+      {next && (
+        <footer className="flex justify-end border-t border-line px-3.5 py-2.5">
+          <Button
+            variant="outline"
+            className="h-auto border-line-2 bg-transparent px-3 py-1.5 text-[13px] hover:bg-panel-2 hover:text-strong"
+            onClick={() => dispatch({ type: "openMoment", ply: next.ply })}
+          >
+            Next moment
+            <span className="mx-0.5 ml-1 font-semibold text-muted-foreground">
+              {moveLabel(next.ply, game.moves[next.ply].san)}
+            </span>
+            →
+          </Button>
+        </footer>
+      )}
     </RefContext.Provider>
   );
 }
