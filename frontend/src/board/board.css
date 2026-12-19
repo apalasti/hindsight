@@ -1,0 +1,53 @@
+cg-board {
+  background-color: #f0d9b5;
+  background-image: conic-gradient(
+    #b58863 25%,
+    #f0d9b5 0 50%,
+    #b58863 0 75%,
+    #f0d9b5 0
+  );
+  background-size: 25% 25%;
+}
+
+cg-board square.mark-key {
+  background: rgba(220, 90, 70, 0.5);
+}
+cg-board square.mark-hover {
+  background: rgba(255, 170, 0, 0.5);
+}
+
+.cg-wrap coords {
+  font-size: clamp(10px, calc(var(--board) * 0.017), 15px);
+  font-weight: 700;
+  line-height: 1;
+  opacity: 1;
+  text-transform: none;
+}
+.cg-wrap coords.ranks {
+  top: 0;
+  left: 0;
+  width: auto;
+  height: 100%;
+}
+.cg-wrap coords.ranks coord {
+  transform: none;
+  padding: 3px 0 0 3px;
+}
+.cg-wrap coords.files {
+  text-transform: none;
+  top: auto;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  text-align: right;
+}
+.cg-wrap coords.files coord {
+  padding: 0 3px 3px 0;
+}
+.cg-wrap coords coord.coord-light {
+  color: #f0d9b5;
+}
+.cg-wrap coords coord.coord-dark {
+  color: #b58863;
+}

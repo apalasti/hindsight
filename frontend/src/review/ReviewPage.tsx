@@ -1,5 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, reviewQuery } from "@/api/review";
+import { useReducer } from "react";
+import type { Review as ReviewData } from "@/api/types";
+import { Board } from "@/board/Board";
+import { Controls } from "./Controls";
+import { useReviewKeys } from "./keys";
+import {
+  currentGamePly,
+  currentPosition,
+  initReview,
+  reviewReducer,
+} from "./state";
 import { GameInfo } from "./GameInfo";
 import { MoveList } from "./MoveList";
 import { ReviewLayout } from "./ReviewLayout";
@@ -34,17 +45,43 @@ export function ReviewPage({ id }: { id: string }) {
   }
   if (!data) return null;
 
-  const { game } = data;
+  return <Review game={data.game} />;
+}
+
+function Review({ game }: { game: ReviewData["game"] }) {
+  const [state, dispatch] = useReducer(
+    reviewReducer,
+    { sans: game.moves.map((m) => m.san), player: game.player },
+    initReview,
+  );
+  useReviewKeys(dispatch);
+
   return (
     <ReviewLayout
       left={
         <>
           <GameInfo game={game} />
           <div className="h-[118px] shrink-0" />
-          <MoveList moves={game.moves} result={game.result} />
+          <MoveList
+            moves={game.moves}
+            result={game.result}
+            current={currentGamePly(state)}
+            onSelect={(ply) => dispatch({ type: "select", ply })}
+          />
         </>
       }
-      board={<div className="flex-1 rounded-md bg-panel" />}
+      board={
+        <>
+          <div className="flex gap-2">
+            <div className="w-5 shrink-0" />
+            <Board
+              position={currentPosition(state)}
+              orientation={state.orientation}
+            />
+          </div>
+          <Controls dispatch={dispatch} />
+        </>
+      }
       right={<div className="h-full rounded-md bg-panel" />}
     />
   );
