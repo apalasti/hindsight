@@ -1,10 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { sendFeedback } from "@/api/feedback";
-import { ApiError } from "@/api/review";
+import { ApiError } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import type { Anchor } from "../state";
+import type { Anchor } from "../view";
 
 export function FeedbackStrip({
   gameId,
@@ -53,7 +53,7 @@ export function FeedbackStrip({
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
-        className="text-text max-h-28 min-h-0 resize-none border-line-2 bg-sunk text-[13px] placeholder:text-faint"
+        className="max-h-28 min-h-0 resize-none border-line-2 bg-sunk text-[13px] placeholder:text-faint"
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <div className="min-w-0 text-[13px]" role="status">
@@ -66,10 +66,9 @@ export function FeedbackStrip({
           )}
         </div>
         <Button
-          variant="outline"
+          variant="panel"
           disabled={empty || mutation.isPending}
           onClick={send}
-          className="h-auto border-line-2 bg-panel-2 px-3 py-1.5 text-[13px] hover:bg-[#34312d] hover:text-strong"
         >
           Send
         </Button>

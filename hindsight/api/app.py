@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -6,20 +5,23 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from hindsight.api.explain import (
+    ExplainFailedError,
+    ExplainFn,
+    NotAGameMoveError,
+    SetupError,
+    explain_game_move,
+)
 from hindsight.api.feedback import FeedbackIn, append_feedback
 from hindsight.api.review import (
     BrokenFileError,
     GameNotFoundError,
+    MismatchError,
     Review,
     game_folder,
-    load_game,
     load_review,
 )
 from hindsight.explain.config import Config
-from hindsight.explain.game import Game
-from hindsight.explain.run import Outcome, SetupError, write_explanation
-
-type ExplainFn = Callable[[Game, int, Config], Outcome]
 
 
 class ExplainIn(BaseModel):
@@ -50,33 +52,19 @@ def create_app(games: Path, config: Config, explain: ExplainFn) -> FastAPI:
     def explain_move(id: str, body: ExplainIn) -> Any:
         try:
             folder = game_folder(games, id)
-            game, _ = load_game(folder, id, config.player)
+            explanation = explain_game_move(folder, id, body.ply, config, explain)
         except GameNotFoundError:
             raise HTTPException(404, f"no game {id}") from None
-        except BrokenFileError as error:
+        except NotAGameMoveError as error:
+            raise HTTPException(422, str(error)) from None
+        except (BrokenFileError, SetupError) as error:
             raise HTTPException(500, str(error)) from None
-        sans = game.sans()
-        ply = body.ply
-        if ply not in range(len(sans)):
-            raise HTTPException(422, f"ply {ply} is not a game move")
-        try:
-            outcome = explain(game, ply, config)
-        except SetupError as error:
-            raise HTTPException(500, str(error)) from None
-        explanation = outcome.explanation
-        if explanation is None:
+        except MismatchError as error:
+            raise HTTPException(500, f"explanation {error}") from None
+        except ExplainFailedError as error:
             return JSONResponse(
-                {"detail": "no attempt passed the check", "errors": outcome.errors},
-                status_code=502,
+                {"detail": str(error), "errors": error.errors}, status_code=502
             )
-        for field, got, want in (
-            ("game", explanation.game, id),
-            ("ply", explanation.ply, ply),
-            ("move", explanation.move, sans[ply]),
-        ):
-            if got != want:
-                raise HTTPException(500, f"explanation {field} {got!r} is not {want!r}")
-        write_explanation(folder / "explanations" / f"{ply}.json", explanation)
         return explanation.dump()
 
     return app

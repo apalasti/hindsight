@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { explainMove } from "@/api/explain";
-import { ApiError, reviewQuery } from "@/api/review";
+import { ApiError } from "@/api/client";
+import { reviewQuery } from "@/api/review";
 import { withExplanation } from "./explanation";
 
 export type ExplainStatus = "pending" | "failed";

@@ -27,8 +27,14 @@ class BrokenFileError(Exception):
         self.reason = reason
 
 
+class MismatchError(Exception):
+    """An Explanation does not belong to the game move it claims."""
+
+
 class Camel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid"
+    )
 
 
 class Side(Camel):
@@ -54,10 +60,6 @@ class ReviewGame(Camel):
 
 
 class Moment(Camel):
-    model_config = ConfigDict(
-        alias_generator=to_camel, populate_by_name=True, extra="forbid"
-    )
-
     ply: int
     kind: Kind
 
@@ -92,7 +94,7 @@ def load_review(games: Path, id: str, player: str | None) -> Review:
     moves = [
         Move(san=san, clock=game.clocks(ply)) for ply, san in enumerate(game.sans())
     ]
-    explanations = load_explanations(games / id / "explanations", id, game)
+    explanations = load_explanations(explanations_folder(folder), id, game)
     return Review(
         game=ReviewGame(
             id=id,
@@ -112,18 +114,23 @@ def load_review(games: Path, id: str, player: str | None) -> Review:
     )
 
 
-def load_moments(path: Path, id: str, explained: set[int]) -> list[Moment]:
-    """Read moments.json, sorted by ply."""
-    if not path.is_file():
-        return []
-    file = f"{id}/moments.json"
+def read_validated[T](path: Path, file: str, adapter: TypeAdapter[T]) -> T:
+    """Read and validate a JSON file; raise BrokenFileError with the reason."""
     try:
-        moments = TypeAdapter(list[Moment]).validate_json(path.read_text())
+        return adapter.validate_json(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as error:
         raise BrokenFileError(file, str(error)) from None
     except ValidationError as error:
         reason = " ".join(str(error).splitlines()[:3])
         raise BrokenFileError(file, reason) from None
+
+
+def load_moments(path: Path, id: str, explained: set[int]) -> list[Moment]:
+    """Read moments.json, sorted by ply."""
+    if not path.is_file():
+        return []
+    file = f"{id}/moments.json"
+    moments = read_validated(path, file, TypeAdapter(list[Moment]))
     seen: set[int] = set()
     for moment in moments:
         if moment.ply in seen:
@@ -136,34 +143,50 @@ def load_moments(path: Path, id: str, explained: set[int]) -> list[Moment]:
     return sorted(moments, key=lambda m: m.ply)
 
 
+def check_explanation(
+    explanation: Explanation, id: str, ply: int, sans: list[str]
+) -> None:
+    """Raise MismatchError unless the Explanation is for the game id and the game move at ply."""
+    if explanation.game != id:
+        raise MismatchError(f"game {explanation.game!r} is not {id!r}")
+    if explanation.ply != ply:
+        raise MismatchError(f"ply {explanation.ply!r} is not {ply!r}")
+    if ply not in range(len(sans)):
+        raise MismatchError(f"ply {ply} is not a game move")
+    if explanation.move != sans[ply]:
+        raise MismatchError(f"move {explanation.move!r} is not {sans[ply]!r}")
+
+
+def explanations_folder(game_folder: Path) -> Path:
+    return game_folder / "explanations"
+
+
+def is_writer_temp(name: str) -> bool:
+    return name.startswith(".") and name.endswith(".tmp")
+
+
 def load_explanations(folder: Path, id: str, game: Game) -> list[dict[str, Any]]:
     """Read explanations/<ply>.json, sorted by ply."""
     if not folder.is_dir():
         return []
     sans = game.sans()
     found: list[Explanation] = []
-    for path in sorted(folder.glob("*.json")):
+    for path in sorted(folder.iterdir()):
+        if is_writer_temp(path.name):
+            continue
         file = f"{id}/explanations/{path.name}"
-        if not path.stem.isdecimal():
+        stem = path.stem
+        if (
+            path.suffix != ".json"
+            or not stem.isascii()
+            or not stem.isdecimal()
+            or str(int(stem)) != stem
+        ):
             raise BrokenFileError(file, "file name is not <ply>.json")
+        explanation = read_validated(path, file, TypeAdapter(Explanation))
         try:
-            explanation = Explanation.model_validate_json(path.read_text())
-        except (OSError, UnicodeDecodeError) as error:
+            check_explanation(explanation, id, int(stem), sans)
+        except MismatchError as error:
             raise BrokenFileError(file, str(error)) from None
-        except ValidationError as error:
-            reason = " ".join(str(error).splitlines()[:3])
-            raise BrokenFileError(file, reason) from None
-        ply = explanation.ply
-        if explanation.game != id:
-            raise BrokenFileError(file, f"game {explanation.game} is not {id}")
-        if ply != int(path.stem):
-            raise BrokenFileError(file, f"ply {ply} does not match the file name")
-        if ply not in range(len(sans)):
-            raise BrokenFileError(file, f"ply {ply} is not a game move")
-        if explanation.move != sans[ply]:
-            raise BrokenFileError(
-                file,
-                f"move {explanation.move} is not the game move at ply {ply} ({sans[ply]})",
-            )
         found.append(explanation)
     return [e.dump() for e in sorted(found, key=lambda e: e.ply)]

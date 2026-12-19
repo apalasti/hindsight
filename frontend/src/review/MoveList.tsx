@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef } from "react";
-import type { Moment, Review } from "@/api/types";
+import type { Review } from "@/api/types";
 import {
   Tooltip,
   TooltipContent,
@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/tooltip";
 import { KIND } from "./kinds";
 import { lineTokens, moveRows } from "@/lib/format";
-import type { moveListView } from "./state";
+import type { MoveListView } from "./view";
 
 const cell =
   "flex h-[27px] items-center pr-2 pl-2.5 font-medium hover:bg-panel-2 hover:text-strong";
@@ -15,16 +15,14 @@ const cell =
 export function MoveList({
   moves,
   result,
-  moments,
-  view: { ply: current, line, lineStep, open },
+  view: { ply: current, line, lineStep, open, momentAt },
   onSelect,
   onOpenMoment,
   onSelectLine,
 }: {
   moves: Review["game"]["moves"];
   result: Review["game"]["result"];
-  moments: Moment[];
-  view: ReturnType<typeof moveListView>;
+  view: MoveListView;
   onSelect(ply: number): void;
   onOpenMoment(ply: number): void;
   onSelectLine(step: number): void;
@@ -52,7 +50,7 @@ export function MoveList({
 
   const gameCell = (ply: number, san: string | undefined) => {
     if (san === undefined) return <div className={cell} />;
-    const moment = moments.find((m) => m.ply === ply - 1);
+    const moment = momentAt.get(ply);
     const state =
       current === ply
         ? "bg-accent-bg font-semibold text-strong"
@@ -63,7 +61,7 @@ export function MoveList({
       <button
         type="button"
         data-ply={ply}
-        onClick={() => (moment ? onOpenMoment(ply - 1) : onSelect(ply))}
+        onClick={() => (moment ? onOpenMoment(moment.ply) : onSelect(ply))}
         className={`${cell} cursor-pointer text-left ${moment ? "justify-between" : ""} ${state}`}
       >
         {san}

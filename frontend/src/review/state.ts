@@ -2,16 +2,15 @@ import type { Key } from "@lichess-org/chessground/types";
 import {
   gamePositions,
   playFrom,
+  tryPlayFrom,
   sanOf,
   type Color,
   type Position,
 } from "@/chess/position";
-import type { Marks } from "@/board/marks";
-import type { Explanation, Moment } from "@/api/types";
-import type { Best } from "@/engine/view";
-import type { Ref } from "./rail/ref";
 
 export type Nav = "start" | "back" | "forward" | "end";
+export type Hover =
+  { kind: "move"; from: Key; to: Key } | { kind: "square"; square: Key };
 type Cursor = { ply: number; step: number };
 type Line = { from: number; sans: string[]; positions: Position[] };
 export type ReviewState = {
@@ -21,7 +20,10 @@ export type ReviewState = {
   orientation: Color;
   anchor: number;
   pinned: number | null;
+  hover: Hover | null;
 };
+
+type StepAction = Exclude<Action, { type: "hover" }>;
 
 export type Action =
   | { type: "nav"; to: Nav }
@@ -32,7 +34,8 @@ export type Action =
   | { type: "playPath"; from: number; sans: string[] }
   | { type: "showLine"; from: number; sans: string[] }
   | { type: "openMoment"; ply: number }
-  | { type: "flip" };
+  | { type: "flip" }
+  | { type: "hover"; hover: Hover | null };
 
 export function initReview({
   sans,
@@ -50,19 +53,12 @@ export function initReview({
     orientation: player,
     anchor: 0,
     pinned: null,
+    hover: null,
   };
   return open === undefined
     ? base
     : reviewReducer(base, { type: "openMoment", ply: open });
 }
-
-export const momentPly = (
-  moments: Moment[],
-  m: number | undefined,
-): number | undefined => (m === undefined ? undefined : moments[m]?.ply);
-
-export const nextMoment = (moments: Moment[], ply: number): Moment | null =>
-  moments.find((moment) => moment.ply > ply) ?? null;
 
 export const currentPosition = (state: ReviewState): Position =>
   state.line
@@ -70,7 +66,8 @@ export const currentPosition = (state: ReviewState): Position =>
     : state.game[state.cursor.ply];
 
 function goGame(state: ReviewState, ply: number): ReviewState {
-  if (state.line === null && state.cursor.ply === ply) return state;
+  if (state.line === null && state.cursor.ply === ply && state.anchor === ply)
+    return state;
   return {
     ...state,
     line: null,
@@ -91,24 +88,12 @@ function extendLine(state: ReviewState, sans: string[]): ReviewState {
   };
 }
 
-function tryPlay(
-  state: ReviewState,
-  from: number,
-  sans: string[],
-): Position[] | null {
-  try {
-    return playFrom(state.game[from].fen, sans);
-  } catch {
-    return null;
-  }
-}
-
 function playPath(
   state: ReviewState,
   from: number,
   sans: string[],
 ): ReviewState {
-  const positions = tryPlay(state, from, sans);
+  const positions = tryPlayFrom(state.game[from].fen, sans);
   if (positions === null) return state;
   let k = 0;
   while (
@@ -132,7 +117,7 @@ function showLine(
   from: number,
   sans: string[],
 ): ReviewState {
-  const positions = tryPlay(state, from, sans);
+  const positions = tryPlayFrom(state.game[from].fen, sans);
   if (positions === null) return state;
   return {
     ...state,
@@ -157,6 +142,14 @@ function lineNav(state: ReviewState, line: Line, to: Nav): ReviewState {
 }
 
 export function reviewReducer(state: ReviewState, action: Action): ReviewState {
+  if (action.type === "hover") return { ...state, hover: action.hover };
+  const next = step(state, action);
+  if (next === state || next.hover === null || action.type === "flip")
+    return next;
+  return { ...next, hover: null };
+}
+
+function step(state: ReviewState, action: StepAction): ReviewState {
   switch (action.type) {
     case "nav":
       if (state.line) return lineNav(state, state.line, action.to);
@@ -200,124 +193,4 @@ export function reviewReducer(state: ReviewState, action: Action): ReviewState {
       return never;
     }
   }
-}
-
-export function moveListView(
-  state: ReviewState,
-  owner: Explanation | null = null,
-): {
-  ply: number | null;
-  open: number | null;
-  line: { from: number; sans: string[] } | null;
-  lineStep: number | null;
-} {
-  const { line, cursor } = state;
-  return {
-    ply: line === null && cursor.ply > 0 ? cursor.ply : null,
-    line: line && { from: line.from, sans: line.sans },
-    lineStep: line && cursor.step > 0 ? cursor.step : null,
-    open: owner && owner.ply + 1,
-  };
-}
-
-export type Target = { from: number; sans: string[]; arrow: [Key, Key] };
-export type Hover =
-  { kind: "move"; from: Key; to: Key } | { kind: "square"; square: Key };
-
-export function refTarget(
-  state: ReviewState,
-  explanation: Explanation,
-  ref: Ref,
-): Target | null {
-  let from: number;
-  let sans: string[];
-  if (ref.kind === "path") {
-    from = explanation.ply;
-    sans = ref.sans;
-  } else if (ref.kind === "game") {
-    if (ref.ply < 0 || ref.ply >= state.game.length - 1) return null;
-    from = 0;
-    sans = state.game.slice(1, ref.ply + 2).map((p) => p.san as string);
-  } else {
-    return null;
-  }
-  const positions = tryPlay(state, from, sans);
-  const arrow = positions?.[positions.length - 1].lastMove;
-  return arrow ? { from, sans, arrow } : null;
-}
-
-export function linePressed(
-  state: ReviewState,
-  from: number,
-  sans: string[],
-): boolean {
-  const { line } = state;
-  return (
-    line !== null &&
-    line.from === from &&
-    line.sans.length === sans.length &&
-    line.sans.every((san, i) => san === sans[i])
-  );
-}
-
-export function boardMarks(
-  _state: ReviewState,
-  best: Best | null,
-  hover: Hover | null = null,
-): Marks {
-  const arrows: Marks["arrows"] = best
-    ? [{ from: best.from, to: best.to, kind: "ghost" }]
-    : [];
-  const squares: Marks["squares"] = [];
-  if (hover?.kind === "move")
-    arrows.push({ from: hover.from, to: hover.to, kind: "ref" });
-  if (hover?.kind === "square")
-    squares.push({ square: hover.square, kind: "hover" });
-  return { arrows, squares };
-}
-
-export function ownerOf(
-  state: ReviewState,
-  explanations: Explanation[],
-): Explanation | null {
-  const pinned = explanations.find((e) => e.ply === state.pinned);
-  if (pinned) return pinned;
-  const near = explanations.filter(
-    (e) => e.ply === state.anchor || e.ply === state.anchor - 1,
-  );
-  return near.reduce<Explanation | null>(
-    (first, e) => (first === null || e.ply < first.ply ? e : first),
-    null,
-  );
-}
-
-export type Anchor = { ply: number | null; explanation: string | null };
-
-export function feedbackAnchor(
-  state: ReviewState,
-  explanations: Explanation[],
-): Anchor {
-  return {
-    ply: state.line ? null : state.cursor.ply,
-    explanation: ownerOf(state, explanations)?.id ?? null,
-  };
-}
-
-export type RailView =
-  | { kind: "explanation"; explanation: Explanation }
-  | { kind: "start" }
-  | { kind: "explain"; ply: number }
-  | { kind: "empty" };
-
-export function railView(
-  state: ReviewState,
-  explanations: Explanation[],
-): RailView {
-  const explanation = ownerOf(state, explanations);
-  if (explanation) return { kind: "explanation", explanation };
-  if (state.line === null) {
-    if (state.cursor.ply === 0) return { kind: "start" };
-    return { kind: "explain", ply: state.cursor.ply - 1 };
-  }
-  return { kind: "empty" };
 }

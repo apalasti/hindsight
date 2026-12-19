@@ -42,6 +42,14 @@ export function playFrom(fen: string, sans: string[]): Position[] {
   return positions;
 }
 
+export function tryPlayFrom(fen: string, sans: string[]): Position[] | null {
+  try {
+    return playFrom(fen, sans);
+  } catch {
+    return null;
+  }
+}
+
 export const gamePositions = (sans: string[]) => playFrom(START_FEN, sans);
 
 export function legalDests(fen: string): Map<Key, Key[]> {

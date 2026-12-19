@@ -1,9 +1,8 @@
 import type { Explanation, Review } from "@/api/types";
+import { moveNumber } from "@/lib/format";
 
-export function moveLabel(ply: number, san: string): string {
-  const number = Math.floor(ply / 2) + 1;
-  return `${number}${ply % 2 === 0 ? "." : "..."}${san}`;
-}
+export const moveLabel = (ply: number, san: string): string =>
+  `${moveNumber(ply)}${san}`;
 
 function formatClock(seconds: number): string {
   const whole = Math.floor(seconds);

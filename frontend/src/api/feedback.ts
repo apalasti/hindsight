@@ -1,4 +1,4 @@
-import { fetchJson } from "./review";
+import { postJson } from "./client";
 
 export type FeedbackIn = {
   text: string;
@@ -7,9 +7,5 @@ export type FeedbackIn = {
 };
 
 export function sendFeedback(id: string, body: FeedbackIn): Promise<void> {
-  return fetchJson<void>(`/api/games/${id}/feedback`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  return postJson<void>(`/api/games/${id}/feedback`, body);
 }

@@ -34,15 +34,15 @@ export function moveRows(moves: Review["game"]["moves"]): MoveRow[] {
 
 export type LineToken = { step: number; san: string; number: string | null };
 
+export function moveNumber(index: number): string {
+  return `${Math.floor(index / 2) + 1}${index % 2 === 0 ? "." : "..."}`;
+}
+
 export function lineTokens(from: number, sans: string[]): LineToken[] {
   return sans.map((san, i) => {
     const step = i + 1;
-    const ply = from + step;
-    const white = (ply - 1) % 2 === 0;
-    const number =
-      white || i === 0
-        ? `${Math.floor((ply - 1) / 2) + 1}${white ? "." : "..."}`
-        : null;
+    const index = from + i;
+    const number = index % 2 === 0 || i === 0 ? moveNumber(index) : null;
     return { step, san, number };
   });
 }

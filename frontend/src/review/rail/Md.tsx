@@ -8,8 +8,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { RefContext } from "./RefContext";
-import { parseRef } from "./ref";
+import { parseRef } from "../ref";
+import { RailActionsContext } from "./RailActions";
 
 const ALLOWED = ["p", "strong", "em", "a"];
 
@@ -23,7 +23,7 @@ function RefLink({
   href?: string;
   children?: React.ReactNode;
 }) {
-  const api = useContext(RefContext);
+  const api = useContext(RailActionsContext);
   const ref = href ? parseRef(href) : null;
   if (ref === null) return <>{children}</>;
 

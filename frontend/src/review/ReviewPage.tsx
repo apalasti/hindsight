@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, reviewQuery } from "@/api/review";
+import { ApiError } from "@/api/client";
+import { reviewQuery } from "@/api/review";
 import { useMemo, useReducer, useState } from "react";
 import type { Review as ReviewData } from "@/api/types";
 import { Board } from "@/board/Board";
@@ -8,18 +9,10 @@ import { useStockfish } from "@/engine/useStockfish";
 import { StockfishBox } from "./StockfishBox";
 import { Controls } from "./Controls";
 import { useReviewKeys } from "./keys";
-import {
-  boardMarks,
-  currentPosition,
-  feedbackAnchor,
-  initReview,
-  momentPly,
-  moveListView,
-  railView,
-  reviewReducer,
-  type Hover,
-} from "./state";
+import { currentPosition, initReview, reviewReducer } from "./state";
+import { boardMarks, momentPly, refTarget, reviewView } from "./view";
 import { Rail } from "./rail/Rail";
+import { RailActionsContext, type RailActions } from "./rail/RailActions";
 import { GameInfo } from "./GameInfo";
 import { MoveList } from "./MoveList";
 import { ReviewLayout } from "./ReviewLayout";
@@ -96,18 +89,24 @@ function Review({
     position.fen,
     engineOn,
   );
-  const rail = useMemo(
-    () => railView(state, explanations),
-    [state, explanations],
+  const view = useMemo(
+    () => reviewView(state, explanations, moments),
+    [state, explanations, moments],
   );
-  const anchor = useMemo(
-    () => feedbackAnchor(state, explanations),
-    [state, explanations],
+  const owner = view.rail.kind === "explanation" ? view.rail.explanation : null;
+  const actions = useMemo<RailActions>(
+    () => ({
+      resolve: (ref) => (owner ? refTarget(state.game, owner, ref) : null),
+      play: (t) => dispatch({ type: "playPath", from: t.from, sans: t.sans }),
+      showLine: (from, sans) => dispatch({ type: "showLine", from, sans }),
+      openMoment: (ply) => dispatch({ type: "openMoment", ply }),
+      hover: (hover) => dispatch({ type: "hover", hover }),
+    }),
+    [state.game, owner],
   );
-  const [hover, setHover] = useState<Hover | null>(null);
   const marks = useMemo(
-    () => boardMarks(state, best, hover),
-    [state, best, hover],
+    () => boardMarks(best, state.hover),
+    [best, state.hover],
   );
 
   return (
@@ -128,11 +127,7 @@ function Review({
           <MoveList
             moves={game.moves}
             result={game.result}
-            moments={moments}
-            view={moveListView(
-              state,
-              rail.kind === "explanation" ? rail.explanation : null,
-            )}
+            view={view.moveList}
             onOpenMoment={(ply) => dispatch({ type: "openMoment", ply })}
             onSelect={(ply) => dispatch({ type: "select", ply })}
             onSelectLine={(step) => dispatch({ type: "selectLine", step })}
@@ -155,18 +150,16 @@ function Review({
         </>
       }
       right={
-        <Rail
-          view={rail}
-          gameId={game.id}
-          anchor={anchor}
-          moments={moments}
-          game={game}
-          state={state}
-          dispatch={dispatch}
-          setHover={setHover}
-          explainStatus={explain.status}
-          onExplain={explain.start}
-        />
+        <RailActionsContext.Provider value={actions}>
+          <Rail
+            view={view.rail}
+            gameId={game.id}
+            anchor={view.anchor}
+            game={game}
+            explainStatus={explain.status}
+            onExplain={explain.start}
+          />
+        </RailActionsContext.Provider>
       }
     />
   );

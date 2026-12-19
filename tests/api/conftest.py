@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from hindsight.api.app import create_app
+from hindsight.api.app import ExplainFn, create_app
 from hindsight.explain.config import Config
 from hindsight.explain.game import Game
 from hindsight.explain.run import Outcome
@@ -43,9 +43,6 @@ def make_client(games: Path) -> Callable[[str | None], TestClient]:
 @pytest.fixture
 def client(make_client: Callable[[str | None], TestClient]) -> TestClient:
     return make_client("palastiandras")
-
-
-type ExplainFn = Callable[[Game, int, Config], Outcome]
 
 
 @pytest.fixture

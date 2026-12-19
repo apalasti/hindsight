@@ -141,6 +141,9 @@ def test_empty_explanations_folder_gives_none(client: TestClient, games: Path) -
         ("21.json", {"sections": None}),
         ("21.json", {"extra": 1}),
         ("x.json", {}),
+        ("021.json", {}),
+        ("21.txt", {}),
+        ("-21.json", {}),
     ],
 )
 def test_broken_explanation_is_broken_file(
@@ -148,6 +151,21 @@ def test_broken_explanation_is_broken_file(
 ) -> None:
     write_explanation(games, name, **changes)
     assert_broken_explanation(client, name)
+
+
+def test_writer_temp_files_are_skipped(client: TestClient, games: Path) -> None:
+    write_explanation(games, "21.json")
+    write_explanation(games, ".21.json.k3j2h1.tmp")
+    explanations = client.get(f"/api/games/{ID}").json()["explanations"]
+    assert [e["ply"] for e in explanations] == [21]
+
+
+def test_both_spellings_of_a_ply_are_broken_file(
+    client: TestClient, games: Path
+) -> None:
+    write_explanation(games, "21.json")
+    write_explanation(games, "021.json")
+    assert_broken_explanation(client, "021.json")
 
 
 def test_unparseable_explanation_is_broken_file(

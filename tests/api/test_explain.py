@@ -5,13 +5,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from hindsight.api.app import ExplainFn
 from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation
 from hindsight.explain.game import Game
 from hindsight.explain.run import Outcome, SetupError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/explanations"
-type Make = Callable[[Callable[[Game, int, Config], Outcome]], TestClient]
+type Make = Callable[[ExplainFn], TestClient]
 
 
 def fixture_explanation(**changes: object) -> Explanation:

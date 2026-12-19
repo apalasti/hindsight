@@ -1,6 +1,5 @@
-import { useEffect, useMemo } from "react";
-import type { Dispatch } from "react";
-import type { Explanation, Moment, Review } from "@/api/types";
+import { useContext } from "react";
+import type { Review } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -8,17 +7,14 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { clockLine, moveLabel } from "../explanation";
-import {
-  linePressed,
-  refTarget,
-  type Action,
-  type Hover,
-  type ReviewState,
-} from "../state";
 import { EXPLAIN, KIND } from "../kinds";
+import { linePressed, type RailView } from "../view";
 import { Md } from "./Md";
-import { RefContext, type RefApi } from "./RefContext";
+import { RailActionsContext } from "./RailActions";
 import { RailHeading } from "./RailHeading";
+
+const sans = (block: { moves: { san: string }[] }) =>
+  block.moves.map((m) => m.san);
 
 const FADE = "linear-gradient(to bottom, #000 calc(100% - 28px), transparent)";
 
@@ -38,7 +34,7 @@ function LineBadge({
           type="button"
           aria-pressed={pressed}
           onClick={onClick}
-          className="-mt-0.5 mr-1.5 mb-3 inline-block cursor-pointer rounded-[4px] border border-line-2 py-[3px] pr-2.5 pl-2 text-[12.5px] leading-[18px] font-medium hover:border-[#5a554d] hover:bg-panel-2 aria-pressed:border-primary aria-pressed:bg-accent-bg aria-pressed:text-strong aria-pressed:shadow-[inset_0_1px_3px_rgba(0,0,0,.35)]"
+          className="-mt-0.5 mr-1.5 mb-3 inline-block cursor-pointer rounded-[4px] border border-line-2 py-[3px] pr-2.5 pl-2 text-[12.5px] leading-[18px] font-medium hover:border-line-3 hover:bg-panel-2 aria-pressed:border-primary aria-pressed:bg-accent-bg aria-pressed:text-strong aria-pressed:shadow-[inset_0_1px_3px_rgba(0,0,0,.35)]"
         >
           ▸ {label}
         </button>
@@ -49,33 +45,15 @@ function LineBadge({
 }
 
 export function ExplanationView({
-  explanation,
-  moment,
-  next,
+  view: { explanation, moment, next, line },
   game,
-  state,
-  dispatch,
-  setHover,
 }: {
-  explanation: Explanation;
-  moment: Moment | null;
-  next: Moment | null;
+  view: Extract<RailView, { kind: "explanation" }>;
   game: Review["game"];
-  state: ReviewState;
-  dispatch: Dispatch<Action>;
-  setHover: (hover: Hover | null) => void;
 }) {
-  useEffect(() => () => setHover(null), [explanation.id, setHover]);
-  const api = useMemo<RefApi>(
-    () => ({
-      resolve: (ref) => refTarget(state, explanation, ref),
-      hover: setHover,
-      play: (t) => dispatch({ type: "playPath", from: t.from, sans: t.sans }),
-    }),
-    [state, explanation, setHover, dispatch],
-  );
+  const actions = useContext(RailActionsContext);
   return (
-    <RefContext.Provider value={api}>
+    <>
       <header className="flex flex-col gap-0.5 border-b border-line px-5 pt-4 pb-3.5">
         <RailHeading
           word={moment ? "Analysis" : "Explanation"}
@@ -111,18 +89,8 @@ export function ExplanationView({
                 <LineBadge
                   key={block.id}
                   label={block.label}
-                  pressed={linePressed(
-                    state,
-                    explanation.ply,
-                    block.moves.map((m) => m.san),
-                  )}
-                  onClick={() =>
-                    dispatch({
-                      type: "showLine",
-                      from: explanation.ply,
-                      sans: block.moves.map((m) => m.san),
-                    })
-                  }
+                  pressed={linePressed(line, explanation.ply, sans(block))}
+                  onClick={() => actions.showLine(explanation.ply, sans(block))}
                 />
               ),
             )}
@@ -131,11 +99,7 @@ export function ExplanationView({
       </div>
       {next && (
         <footer className="flex justify-end border-t border-line px-3.5 py-2.5">
-          <Button
-            variant="outline"
-            className="h-auto border-line-2 bg-transparent px-3 py-1.5 text-[13px] hover:bg-panel-2 hover:text-strong"
-            onClick={() => dispatch({ type: "openMoment", ply: next.ply })}
-          >
+          <Button variant="panel" onClick={() => actions.openMoment(next.ply)}>
             Next moment
             <span className="mx-0.5 ml-1 font-semibold text-muted-foreground">
               {moveLabel(next.ply, game.moves[next.ply].san)}
@@ -144,6 +108,6 @@ export function ExplanationView({
           </Button>
         </footer>
       )}
-    </RefContext.Provider>
+    </>
   );
 }
