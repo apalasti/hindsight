@@ -1,5 +1,3 @@
-"""The FastAPI app."""
-
 from collections.abc import Callable
 from pathlib import Path
 

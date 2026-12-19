@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch } from "react";
-import type { Action } from "./state";
+import type { Action, Nav } from "./state";
 
 type KeyEventLike = {
   key: string;
@@ -20,7 +20,7 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-const NAV: Record<string, "start" | "back" | "forward" | "end"> = {
+const NAV: Record<string, Nav> = {
   Home: "start",
   ArrowLeft: "back",
   ArrowRight: "forward",

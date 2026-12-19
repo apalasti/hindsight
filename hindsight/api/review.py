@@ -7,10 +7,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from hindsight.explain.game import Game
+from hindsight.explain.game import Color, Game
 
 Result = Literal["1-0", "0-1", "1/2-1/2", "*"]
-Color = Literal["white", "black"]
 
 
 class GameNotFoundError(Exception):

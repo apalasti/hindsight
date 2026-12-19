@@ -1,4 +1,5 @@
 import type { Key } from "@lichess-org/chessground/types";
+import type { Color } from "@/chess/position";
 
 export type Arrow = { from: Key; to: Key; kind: "ghost" | "ref" };
 export type SquareFill = { square: Key; kind: "key" | "hover" };
@@ -15,7 +16,7 @@ type Point = [number, number];
 
 const FILES = "abcdefgh";
 
-function centre(square: Key, orientation: "white" | "black"): Point {
+function centre(square: Key, orientation: Color): Point {
   const file = FILES.indexOf(square[0]);
   const rank = Number(square[1]) - 1;
   return orientation === "white"
@@ -25,7 +26,7 @@ function centre(square: Key, orientation: "white" | "black"): Point {
 
 export function arrowShape(
   arrow: Arrow,
-  orientation: "white" | "black",
+  orientation: Color,
 ): { shaft: Point[]; head: Point[] } {
   const style = ARROW_STYLE[arrow.kind];
   const from = centre(arrow.from, orientation);
@@ -56,12 +57,13 @@ export function arrowShape(
   return { shaft: corner ? [from, corner, end] : [from, end], head };
 }
 
+export const arrowKey = (a: Arrow) => `${a.from}${a.to}${a.kind}`;
+
 export function visibleArrows(arrows: Arrow[]): Arrow[] {
-  const id = (a: Arrow) => `${a.from}${a.to}${a.kind}`;
   const seen = new Set<string>();
   const unique = arrows.filter((a) => {
-    if (seen.has(id(a))) return false;
-    seen.add(id(a));
+    if (seen.has(arrowKey(a))) return false;
+    seen.add(arrowKey(a));
     return true;
   });
   const refs = new Set(

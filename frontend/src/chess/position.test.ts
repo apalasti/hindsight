@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { legalDests, sanOf, START_FEN } from "./positions";
+import { legalDests, playFrom, sanOf, START_FEN } from "./position";
 
 describe("legalDests", () => {
   it("lists the 20 opening moves over 10 squares", () => {
@@ -25,5 +25,19 @@ describe("sanOf", () => {
   it("queens a pawn on the last rank", () => {
     const fen = "r3k3/1P6/8/8/8/8/8/4K3 w - - 0 1";
     expect(sanOf(fen, "b7", "a8")).toBe("bxa8=Q+");
+  });
+});
+
+describe("playFrom", () => {
+  it("throws on an illegal SAN", () => {
+    expect(() => playFrom(START_FEN, ["e4", "e4"])).toThrow();
+  });
+
+  it("records the side to move after each move", () => {
+    expect(playFrom(START_FEN, ["e4", "e5"]).map((p) => p.turn)).toEqual([
+      "white",
+      "black",
+      "white",
+    ]);
   });
 });

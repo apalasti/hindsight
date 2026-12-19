@@ -1,4 +1,5 @@
 import type { Review } from "@/api/types";
+import type { Color } from "@/chess/position";
 import { formatTimeControl, outcome } from "@/lib/format";
 
 type Game = Review["game"];
@@ -8,7 +9,7 @@ function PlayerRow({
   side,
   you,
 }: {
-  color: "white" | "black";
+  color: Color;
   side: Game["white"];
   you: boolean;
 }) {

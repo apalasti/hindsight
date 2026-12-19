@@ -59,7 +59,7 @@ export function useBoardSize() {
     const x0 = e.clientX;
     const y0 = e.clientY;
     const start = size;
-    let last = size;
+    let last: number | null = null;
     const move = (m: globalThis.PointerEvent) => {
       last = dragBoard(
         start,
@@ -71,7 +71,7 @@ export function useBoardSize() {
       setUser(last);
     };
     const end = () => {
-      localStorage.setItem(BOARD_SIZE_KEY, String(last));
+      if (last !== null) localStorage.setItem(BOARD_SIZE_KEY, String(last));
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);

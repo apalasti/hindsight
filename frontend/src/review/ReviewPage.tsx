@@ -1,24 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, reviewQuery } from "@/api/review";
 import { useMemo, useReducer, useState } from "react";
-import type { Key } from "@lichess-org/chessground/types";
 import type { Review as ReviewData } from "@/api/types";
 import { Board } from "@/board/Board";
 import { EvalBar } from "@/board/EvalBar";
-import type { Marks } from "@/board/marks";
 import { useStockfish } from "@/engine/useStockfish";
-import { ghostMove } from "@/engine/uci";
 import { StockfishBox } from "./StockfishBox";
 import { Controls } from "./Controls";
 import { useReviewKeys } from "./keys";
 import {
-  currentGamePly,
-  currentLineStep,
+  boardMarks,
   currentPosition,
   initReview,
+  moveListView,
   reviewReducer,
 } from "./state";
-import { legalDests } from "./positions";
 import { GameInfo } from "./GameInfo";
 import { MoveList } from "./MoveList";
 import { ReviewLayout } from "./ReviewLayout";
@@ -66,23 +62,10 @@ function Review({ game }: { game: ReviewData["game"] }) {
   useReviewKeys(dispatch);
   const { layout, size, startDrag } = useBoardSize();
   const position = currentPosition(state);
-  const movable = useMemo(
-    () => ({
-      dests: legalDests(position.fen),
-      onMove: (from: Key, to: Key) => dispatch({ type: "pieceMove", from, to }),
-    }),
-    [position.fen],
-  );
 
   const [engineOn, setEngineOn] = useState(true);
-  const { result, current } = useStockfish(position.fen, engineOn);
-  const marks = useMemo<Marks>(() => {
-    const best = current ? result?.lines[0] : undefined;
-    return {
-      arrows: best ? [{ ...ghostMove(best.uci), kind: "ghost" }] : [],
-      squares: [],
-    };
-  }, [current, result]);
+  const { lines, depth, score, best, fresh } = useStockfish(position.fen, engineOn);
+  const marks = useMemo(() => boardMarks(state, best), [state, best]);
 
   return (
     <ReviewLayout
@@ -92,8 +75,9 @@ function Review({ game }: { game: ReviewData["game"] }) {
         <>
           <GameInfo game={game} />
           <StockfishBox
-            result={result}
-            current={current}
+            lines={lines}
+            depth={depth}
+            fresh={fresh}
             on={engineOn}
             onToggle={setEngineOn}
             onPlayLine={(sans) => dispatch({ type: "playLine", sans })}
@@ -101,9 +85,7 @@ function Review({ game }: { game: ReviewData["game"] }) {
           <MoveList
             moves={game.moves}
             result={game.result}
-            current={currentGamePly(state)}
-            line={state.line}
-            lineStep={currentLineStep(state)}
+            view={moveListView(state)}
             onSelect={(ply) => dispatch({ type: "select", ply })}
             onSelectLine={(step) => dispatch({ type: "selectLine", step })}
           />
@@ -112,15 +94,12 @@ function Review({ game }: { game: ReviewData["game"] }) {
       board={
         <>
           <div className="flex gap-2">
-            <EvalBar
-              score={result?.lines[0]?.score ?? null}
-              player={game.player}
-            />
+            <EvalBar score={score} player={game.player} />
             <Board
               position={position}
               orientation={state.orientation}
               marks={marks}
-              movable={movable}
+              onMove={(from, to) => dispatch({ type: "pieceMove", from, to })}
               onResizeStart={startDrag}
             />
           </div>

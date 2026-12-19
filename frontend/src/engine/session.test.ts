@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createSession, type Result } from "./session";
+import { createSession, type Analysis } from "./session";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 
 function setup() {
   const sent: string[] = [];
-  const results: Result[] = [];
+  const results: Analysis[] = [];
   const session = createSession(
     (cmd) => sent.push(cmd),
     (r) => results.push(r),

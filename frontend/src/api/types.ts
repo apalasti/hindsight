@@ -1,3 +1,5 @@
+import type { Color } from "@/chess/position";
+
 export type Kind = "miss" | "blunder" | "mistake" | "tricky";
 
 export type Block =
@@ -32,7 +34,7 @@ export type Review = {
     url: string | null;
     white: Side;
     black: Side;
-    player: "white" | "black";
+    player: Color;
     timeControl: string;
     date: string;
     result: Result;

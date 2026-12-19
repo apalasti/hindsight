@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatScore, ghostMove, parseInfo, pvToSans, whiteScore } from "./uci";
+import {
+  formatScore,
+  ghostMove,
+  parseInfo,
+  pillSide,
+  pvToSans,
+  whiteScore,
+} from "./uci";
 
 describe("parseInfo", () => {
   it("reads depth, multipv, cp score and pv", () => {
@@ -87,5 +94,16 @@ describe("ghostMove", () => {
   it("takes from and to of the first move", () => {
     expect(ghostMove(["g1f3", "b8c6"])).toEqual({ from: "g1", to: "f3" });
     expect(ghostMove(["a7a8q"])).toEqual({ from: "a7", to: "a8" });
+  });
+});
+
+describe("pillSide", () => {
+  it("follows the displayed text", () => {
+    expect(formatScore({ cp: -3 })).toBe("0.0");
+    expect(pillSide({ cp: -3 })).toBe("white");
+    expect(pillSide({ cp: 0 })).toBe("white");
+    expect(pillSide({ cp: -40 })).toBe("black");
+    expect(pillSide({ mate: 3 })).toBe("white");
+    expect(pillSide({ mate: -3 })).toBe("black");
   });
 });

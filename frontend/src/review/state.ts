@@ -1,9 +1,17 @@
 import type { Key } from "@lichess-org/chessground/types";
-import { gamePositions, playFrom, sanOf, type Position } from "./positions";
+import {
+  gamePositions,
+  playFrom,
+  sanOf,
+  type Color,
+  type Position,
+} from "@/chess/position";
+import type { Marks } from "@/board/marks";
+import type { Best } from "@/engine/view";
 
-export type Color = "white" | "black";
-export type Cursor = { ply: number; step: number };
-export type Line = { from: number; sans: string[]; positions: Position[] };
+export type Nav = "start" | "back" | "forward" | "end";
+type Cursor = { ply: number; step: number };
+type Line = { from: number; sans: string[]; positions: Position[] };
 export type ReviewState = {
   game: Position[];
   line: Line | null;
@@ -12,7 +20,7 @@ export type ReviewState = {
 };
 
 export type Action =
-  | { type: "nav"; to: "start" | "back" | "forward" | "end" }
+  | { type: "nav"; to: Nav }
   | { type: "select"; ply: number }
   | { type: "pieceMove"; from: Key; to: Key }
   | { type: "selectLine"; step: number }
@@ -39,97 +47,45 @@ export const currentPosition = (state: ReviewState): Position =>
     ? state.line.positions[state.cursor.step]
     : state.game[state.cursor.ply];
 
-export const currentGamePly = (state: ReviewState): number | null =>
-  state.line === null && state.cursor.ply > 0 ? state.cursor.ply : null;
-
-export const currentLineStep = (state: ReviewState): number | null =>
-  state.line && state.cursor.step > 0 ? state.cursor.step : null;
-
 function goGame(state: ReviewState, ply: number): ReviewState {
   if (state.line === null && state.cursor.ply === ply) return state;
   return { ...state, line: null, cursor: { ply, step: 0 } };
 }
 
-export function setLine(
-  state: ReviewState,
-  from: number,
-  sans: string[],
-  step: number,
-): ReviewState {
-  if (sans.length === 0) return goGame(state, from);
-  const positions = playFrom(state.game[from].fen, sans);
+function extendLine(state: ReviewState, sans: string[]): ReviewState {
+  const from = state.line?.from ?? state.cursor.ply;
+  const kept = state.line ? state.line.sans.slice(0, state.cursor.step) : [];
+  const all = [...kept, ...sans];
   return {
     ...state,
-    line: { from, sans, positions },
-    cursor: { ply: from, step },
+    line: { from, sans: all, positions: playFrom(state.game[from].fen, all) },
+    cursor: { ply: from, step: kept.length + 1 },
   };
 }
 
-export function extendLine(
-  state: ReviewState,
-  sans: string[],
-  step = 1,
-): ReviewState {
-  const base = state.line ? state.line.sans.slice(0, state.cursor.step) : [];
-  return setLine(
-    state,
-    state.line?.from ?? state.cursor.ply,
-    [...base, ...sans],
-    base.length + step,
-  );
-}
+const TARGET: Record<Nav, (at: number, last: number) => number> = {
+  start: () => 0,
+  back: (at) => Math.max(0, at - 1),
+  forward: (at, last) => Math.min(last, at + 1),
+  end: (_, last) => last,
+};
 
-function navTarget(
-  ply: number,
-  last: number,
-  to: "start" | "back" | "forward" | "end",
-): number {
-  switch (to) {
-    case "start":
-      return 0;
-    case "back":
-      return Math.max(0, ply - 1);
-    case "forward":
-      return Math.min(last, ply + 1);
-    case "end":
-      return last;
-  }
-}
-
-export function followGame(
-  state: ReviewState,
-  from: number,
-  sans: string[],
-): ReviewState {
-  let k = 0;
-  while (k < sans.length && sans[k] === state.game[from + k + 1]?.san) k++;
-  if (k === sans.length) return goGame(state, from + k);
-  return setLine(state, from + k, sans.slice(k), sans.length - k);
-}
-
-function lineNav(
-  state: ReviewState,
-  line: Line,
-  to: "start" | "back" | "forward" | "end",
-): ReviewState {
+function lineNav(state: ReviewState, line: Line, to: Nav): ReviewState {
   const { step } = state.cursor;
   if (to === "back" && step === 0) return goGame(state, line.from);
-  const target = {
-    start: 0,
-    back: step - 1,
-    forward: Math.min(line.sans.length, step + 1),
-    end: line.sans.length,
-  }[to];
+  const target = TARGET[to](step, line.sans.length);
   if (target === step) return state;
   return { ...state, cursor: { ply: line.from, step: target } };
 }
 
 export function reviewReducer(state: ReviewState, action: Action): ReviewState {
-  const last = state.game.length - 1;
   switch (action.type) {
     case "nav":
       if (state.line) return lineNav(state, state.line, action.to);
-      return goGame(state, navTarget(state.cursor.ply, last, action.to));
+      return goGame(
+        state,
+        TARGET[action.to](state.cursor.ply, state.game.length - 1),
+      );
     case "select":
       return goGame(state, action.ply);
     case "selectLine":
@@ -143,7 +99,7 @@ export function reviewReducer(state: ReviewState, action: Action): ReviewState {
       return extendLine(state, [san]);
     }
     case "playLine":
-      return extendLine(state, action.sans, 1);
+      return action.sans.length === 0 ? state : extendLine(state, action.sans);
     case "flip":
       return {
         ...state,
@@ -154,4 +110,24 @@ export function reviewReducer(state: ReviewState, action: Action): ReviewState {
       return never;
     }
   }
+}
+
+export function moveListView(state: ReviewState): {
+  ply: number | null;
+  line: { from: number; sans: string[] } | null;
+  lineStep: number | null;
+} {
+  const { line, cursor } = state;
+  return {
+    ply: line === null && cursor.ply > 0 ? cursor.ply : null,
+    line: line && { from: line.from, sans: line.sans },
+    lineStep: line && cursor.step > 0 ? cursor.step : null,
+  };
+}
+
+export function boardMarks(_state: ReviewState, best: Best | null): Marks {
+  return {
+    arrows: best ? [{ from: best.from, to: best.to, kind: "ghost" }] : [],
+    squares: [],
+  };
 }

@@ -1,16 +1,15 @@
+import { turnOf } from "@/chess/position";
 import { parseInfo, pvToSans, whiteScore, type Score } from "./uci";
 
 export type EngineLine = { score: Score; sans: string[]; uci: string[] };
-export type Result = { fen: string; depth: number; lines: EngineLine[] };
+export type Analysis = { fen: string; depth: number; lines: EngineLine[] };
 
 const DEPTH = 20;
 const MULTI_PV = 3;
 
-const turnOf = (fen: string) => (fen.split(" ")[1] === "b" ? "black" : "white");
-
 export function createSession(
   send: (command: string) => void,
-  onResult: (result: Result) => void,
+  onAnalysis: (analysis: Analysis) => void,
 ) {
   let ready = false;
   let want: string | null = null;
@@ -38,7 +37,7 @@ export function createSession(
   }
 
   function emit(fen: string) {
-    onResult({ fen, depth, lines: slots.filter((l) => l !== undefined) });
+    onAnalysis({ fen, depth, lines: slots.filter((l) => l !== undefined) });
   }
 
   return {

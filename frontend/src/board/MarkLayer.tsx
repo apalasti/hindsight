@@ -1,4 +1,11 @@
-import { ARROW_STYLE, arrowShape, visibleArrows, type Arrow } from "./marks";
+import type { Color } from "@/chess/position";
+import {
+  ARROW_STYLE,
+  arrowKey,
+  arrowShape,
+  visibleArrows,
+  type Arrow,
+} from "./marks";
 
 const points = (list: [number, number][]) =>
   list.map(([x, y]) => `${x},${y}`).join(" ");
@@ -8,7 +15,7 @@ export function MarkLayer({
   orientation,
 }: {
   arrows: Arrow[];
-  orientation: "white" | "black";
+  orientation: Color;
 }) {
   return (
     <svg
@@ -19,7 +26,7 @@ export function MarkLayer({
         const { shaft, head } = arrowShape(arrow, orientation);
         const style = ARROW_STYLE[arrow.kind];
         return (
-          <g key={`${arrow.from}${arrow.to}${arrow.kind}`}>
+          <g key={arrowKey(arrow)}>
             <polyline
               points={points(shaft)}
               stroke={style.color}

@@ -1,3 +1,4 @@
+import type { Color } from "@/chess/position";
 import { playerShare } from "@/engine/evalBar";
 import { formatScore, type Score } from "@/engine/uci";
 
@@ -11,7 +12,7 @@ export function EvalBar({
   player,
 }: {
   score: Score | null;
-  player: "white" | "black";
+  player: Color;
 }) {
   const colours = COLOURS[player];
   return (
@@ -23,7 +24,7 @@ export function EvalBar({
       {score && (
         <>
           <div
-            className="absolute inset-x-0 bottom-0 transition-[height] duration-300 ease-out"
+            className="absolute inset-x-0 bottom-0 transition-[height] duration-300 ease-[ease]"
             style={{
               height: `${playerShare(score, player)}%`,
               background: colours.fill,

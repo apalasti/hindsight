@@ -1,32 +1,35 @@
+import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { Result } from "@/engine/session";
-import { formatScore, type Score } from "@/engine/uci";
+import type { EngineView } from "@/engine/view";
+import { formatScore, pillSide } from "@/engine/uci";
 
 const SLOTS = [0, 1, 2];
 
-const whiteAhead = (score: Score) =>
-  "cp" in score ? score.cp >= 0 : score.mate > 0;
-
 export function StockfishBox({
-  result,
-  current,
+  lines,
+  depth,
+  fresh,
   on,
   onToggle,
   onPlayLine,
-}: {
-  result: Result | null;
-  current: boolean;
+}: Pick<EngineView, "lines" | "depth" | "fresh"> & {
   on: boolean;
   onToggle(on: boolean): void;
   onPlayLine(sans: string[]): void;
 }) {
+  const [boxOpen, setBoxOpen] = useState(false);
+  const [overDepth, setOverDepth] = useState(false);
+
   return (
-    <Tooltip open={result ? undefined : false}>
+    <Tooltip
+      open={depth !== null && boxOpen && !overDepth}
+      onOpenChange={setBoxOpen}
+    >
       <TooltipTrigger asChild>
         <div className="h-[118px] shrink-0 overflow-hidden rounded-md bg-panel px-2.5 pb-1.5">
           <div className="flex h-8 items-center justify-between">
@@ -39,29 +42,30 @@ export function StockfishBox({
                 <span
                   data-testid="engine-depth"
                   className="font-mono text-[11px] text-faint"
+                  onPointerEnter={() => setOverDepth(true)}
+                  onPointerLeave={() => setOverDepth(false)}
                 >
-                  {result ? `depth ${result.depth}` : ""}
+                  {depth !== null ? `depth ${depth}` : ""}
                 </span>
               </TooltipTrigger>
               <TooltipContent>+ = White is better</TooltipContent>
             </Tooltip>
           </div>
           {SLOTS.map((i) => {
-            const line = result?.lines[i];
+            const line = lines[i];
+            const playable = fresh && line !== undefined && line.sans.length > 0;
             return (
               <div
                 key={i}
                 data-testid="engine-row"
-                onClick={
-                  line && current ? () => onPlayLine(line.sans) : undefined
-                }
-                className={`group flex h-[25px] items-center gap-2 border-t border-line font-mono text-xs ${line && current ? "cursor-pointer" : ""}`}
+                onClick={playable ? () => onPlayLine(line.sans) : undefined}
+                className={`group flex h-[25px] items-center gap-2 border-t border-line font-mono text-xs ${playable ? "cursor-pointer" : ""}`}
               >
                 {line && (
                   <>
                     <span
                       className={`w-[46px] shrink-0 rounded-[3px] text-center text-[11px] leading-[17px] ${
-                        whiteAhead(line.score)
+                        pillSide(line.score) === "white"
                           ? "bg-[#e6e2db] text-[#1a1917]"
                           : "bg-[#0f0e0c] text-[#d8d3cb]"
                       }`}

@@ -1,8 +1,9 @@
+import type { Color } from "@/chess/position";
 import type { Score } from "./uci";
 
 const MATE = 10000;
 
-export function playerShare(white: Score, player: "white" | "black"): number {
+export function playerShare(white: Score, player: Color): number {
   const whiteCp =
     "cp" in white
       ? white.cp

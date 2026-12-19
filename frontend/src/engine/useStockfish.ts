@@ -1,33 +1,31 @@
-import { useEffect, useRef, useState } from "react";
-import { createSession, type Result } from "./session";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createSession, type Analysis } from "./session";
+import { viewFor, type EngineView } from "./view";
 import { createEngineWorker } from "./worker";
 
 type Session = ReturnType<typeof createSession>;
 
-export function useStockfish(
-  fen: string,
-  on: boolean,
-): { result: Result | null; current: boolean } {
-  const [result, setResult] = useState<Result | null>(null);
+export function useStockfish(fen: string, on: boolean): EngineView {
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [prevOn, setPrevOn] = useState(on);
   if (prevOn !== on) {
     setPrevOn(on);
-    setResult(null);
+    setAnalysis(null);
   }
   const session = useRef<Session | null>(null);
 
   useEffect(() => {
     const worker = createEngineWorker();
-    let latest: Result | null = null;
+    let latest: Analysis | null = null;
     let frame = 0;
     const s = createSession(
       (command) => worker.postMessage(command),
-      (r) => {
-        latest = r;
+      (a) => {
+        latest = a;
         if (frame === 0)
           frame = requestAnimationFrame(() => {
             frame = 0;
-            setResult(latest);
+            setAnalysis(latest);
           });
       },
     );
@@ -45,6 +43,5 @@ export function useStockfish(
     session.current?.analyse(on ? fen : null);
   }, [fen, on]);
 
-  if (!on) return { result: null, current: false };
-  return { result, current: result?.fen === fen };
+  return useMemo(() => viewFor(on ? analysis : null, fen), [on, analysis, fen]);
 }

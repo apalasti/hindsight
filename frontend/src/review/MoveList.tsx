@@ -1,7 +1,7 @@
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { Review } from "@/api/types";
 import { lineTokens, moveRows } from "@/lib/format";
-import type { Line } from "./state";
+import type { moveListView } from "./state";
 
 const cell =
   "flex h-[27px] items-center pr-2 pl-2.5 font-medium hover:bg-panel-2 hover:text-strong";
@@ -9,17 +9,13 @@ const cell =
 export function MoveList({
   moves,
   result,
-  current,
-  line,
-  lineStep,
+  view: { ply: current, line, lineStep },
   onSelect,
   onSelectLine,
 }: {
   moves: Review["game"]["moves"];
   result: Review["game"]["result"];
-  current: number | null;
-  line: Line | null;
-  lineStep: number | null;
+  view: ReturnType<typeof moveListView>;
   onSelect(ply: number): void;
   onSelectLine(step: number): void;
 }) {
@@ -44,7 +40,7 @@ export function MoveList({
     box.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
   }, [targetSelector]);
 
-  const game = (ply: number, san: string | undefined) =>
+  const gameCell = (ply: number, san: string | undefined) =>
     san === undefined ? (
       <div className={cell} />
     ) : (
@@ -98,8 +94,8 @@ export function MoveList({
             <div className="flex h-[27px] items-center justify-center bg-sunk text-[12px] text-faint tabular-nums">
               {row.number}.
             </div>
-            {game(row.number * 2 - 1, row.white)}
-            {game(row.number * 2, row.black)}
+            {gameCell(row.number * 2 - 1, row.white)}
+            {gameCell(row.number * 2, row.black)}
           </div>
           {lineAfterRow === row.number && lineBlock}
         </Fragment>

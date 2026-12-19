@@ -1,4 +1,5 @@
 import type { Result, Review } from "@/api/types";
+import type { Color } from "@/chess/position";
 
 export function formatTimeControl(stored: string): string {
   const found = /^(\d+)(?:\+(\d+))?$/.exec(stored);
@@ -11,7 +12,7 @@ export function formatTimeControl(stored: string): string {
 
 export function outcome(
   result: Result,
-  player: "white" | "black",
+  player: Color,
 ): "you won" | "you lost" | "draw" | null {
   if (result === "1/2-1/2") return "draw";
   if (result === "*") return null;

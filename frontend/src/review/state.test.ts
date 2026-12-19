@@ -1,23 +1,21 @@
 import type { Key } from "@lichess-org/chessground/types";
 import { describe, expect, it } from "vitest";
-import { playFrom } from "./positions";
+import type { Color } from "@/chess/position";
 import {
-  currentGamePly,
-  currentLineStep,
+  boardMarks,
   currentPosition,
-  followGame,
   initReview,
+  moveListView,
   reviewReducer,
-  setLine,
   type Action,
+  type Nav,
   type ReviewState,
 } from "./state";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const sans = ["e4", "e5", "Nf3", "Nc6", "Bb5"];
 
-const fresh = (player: "white" | "black" = "white") =>
-  initReview({ sans, player });
+const fresh = (player: Color = "white") => initReview({ sans, player });
 
 describe("initReview", () => {
   it.each(["white", "black"] as const)(
@@ -28,7 +26,7 @@ describe("initReview", () => {
       expect(state.cursor).toEqual({ ply: 0, step: 0 });
       expect(currentPosition(state).fen).toBe(START);
       expect(currentPosition(state).lastMove).toBeNull();
-      expect(currentGamePly(state)).toBeNull();
+      expect(moveListView(state).ply).toBeNull();
     },
   );
 });
@@ -62,7 +60,7 @@ describe("select", () => {
   it("puts the board after the clicked move", () => {
     const state = reviewReducer(fresh(), { type: "select", ply: 1 });
     expect(state.cursor).toEqual({ ply: 1, step: 0 });
-    expect(currentGamePly(state)).toBe(1);
+    expect(moveListView(state).ply).toBe(1);
     expect(currentPosition(state).lastMove).toEqual(["e2", "e4"]);
     expect(currentPosition(state).san).toBe("e4");
     expect(currentPosition(state).turn).toBe("black");
@@ -93,16 +91,10 @@ describe("flip", () => {
   });
 });
 
-describe("playFrom", () => {
-  it("throws on an illegal SAN", () => {
-    expect(() => playFrom(START, ["e4", "e4"])).toThrow();
-  });
-});
-
 const act = (state: ReviewState, ...actions: Action[]) =>
   actions.reduce(reviewReducer, state);
 const move = (from: Key, to: Key): Action => ({ type: "pieceMove", from, to });
-const nav = (to: "start" | "back" | "forward" | "end"): Action => ({
+const nav = (to: Nav): Action => ({
   type: "nav",
   to,
 });
@@ -118,8 +110,8 @@ describe("pieceMove", () => {
     const state = act(fresh(), move("d2", "d4"));
     expect(state.line).toMatchObject({ from: 0, sans: ["d4"] });
     expect(state.cursor).toEqual({ ply: 0, step: 1 });
-    expect(currentGamePly(state)).toBeNull();
-    expect(currentLineStep(state)).toBe(1);
+    expect(moveListView(state).ply).toBeNull();
+    expect(moveListView(state).lineStep).toBe(1);
     expect(currentPosition(state).lastMove).toEqual(["d2", "d4"]);
   });
 
@@ -202,8 +194,8 @@ describe("navigation with a line", () => {
     const state = act(lined(), nav("start"));
     expect(state.cursor).toEqual({ ply: 0, step: 0 });
     expect(state.line).not.toBeNull();
-    expect(currentLineStep(state)).toBeNull();
-    expect(currentGamePly(state)).toBeNull();
+    expect(moveListView(state).lineStep).toBeNull();
+    expect(moveListView(state).ply).toBeNull();
     expect(reviewReducer(state, nav("start"))).toBe(state);
   });
 
@@ -212,7 +204,7 @@ describe("navigation with a line", () => {
     const state = act(from, nav("back"), nav("back"));
     expect(state.line).toBeNull();
     expect(state.cursor).toEqual({ ply: 2, step: 0 });
-    expect(currentGamePly(state)).toBe(2);
+    expect(moveListView(state).ply).toBe(2);
   });
 
   it("end goes to the last step of the line", () => {
@@ -242,27 +234,14 @@ describe("navigation with a line", () => {
   });
 });
 
-describe("followGame and setLine", () => {
-  it("follows the game, then leaves it", () => {
-    const state = followGame(fresh(), 0, ["e4", "e5", "d4"]);
-    expect(state.line).toMatchObject({ from: 2, sans: ["d4"] });
-    expect(state.cursor).toEqual({ ply: 2, step: 1 });
-  });
-
-  it("stays on the game when every move is a game move", () => {
-    const state = followGame(fresh(), 0, ["e4", "e5", "Nf3"]);
-    expect(state.line).toBeNull();
-    expect(state.cursor).toEqual({ ply: 3, step: 0 });
-  });
-
-  it("setLine with no moves goes to the game position", () => {
-    const state = setLine(fresh(), 3, [], 0);
-    expect(state.line).toBeNull();
-    expect(state.cursor.ply).toBe(3);
-  });
-});
-
 describe("playLine", () => {
+  it("with no moves changes nothing", () => {
+    const inGame = reviewReducer(fresh(), { type: "select", ply: 2 });
+    expect(reviewReducer(inGame, { type: "playLine", sans: [] })).toBe(inGame);
+    const lined = act(inGame, { type: "playLine", sans: ["d4", "d5"] });
+    expect(reviewReducer(lined, { type: "playLine", sans: [] })).toBe(lined);
+  });
+
   it("from the game, the line starts at the board and the board steps in", () => {
     const at2 = reviewReducer(fresh(), { type: "select", ply: 2 });
     const state = reviewReducer(at2, {
@@ -299,5 +278,29 @@ describe("playLine", () => {
     });
     expect(state.cursor).toEqual({ ply: 2, step: 3 });
     expect(currentPosition(state).san).toBe("Nf3");
+  });
+});
+
+describe("moveListView", () => {
+  it("shows the game ply, or the line and its step", () => {
+    const at2 = act(fresh(), { type: "select", ply: 2 });
+    expect(moveListView(at2)).toEqual({ ply: 2, line: null, lineStep: null });
+    const lined = act(at2, move("d2", "d4"), move("d7", "d5"));
+    expect(moveListView(lined)).toEqual({
+      ply: null,
+      line: { from: 2, sans: ["d4", "d5"] },
+      lineStep: 2,
+    });
+  });
+});
+
+describe("boardMarks", () => {
+  it("draws the ghost arrow for the best move, and none without one", () => {
+    const best = { from: "g1", to: "f3", score: { cp: 30 } } as const;
+    expect(boardMarks(fresh(), best)).toEqual({
+      arrows: [{ from: "g1", to: "f3", kind: "ghost" }],
+      squares: [],
+    });
+    expect(boardMarks(fresh(), null)).toEqual({ arrows: [], squares: [] });
   });
 });

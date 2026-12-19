@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import type { Key } from "@lichess-org/chessground/types";
+import type { Color } from "@/chess/position";
 
 export type Score = { cp: number } | { mate: number };
 export type Info = {
@@ -30,7 +31,7 @@ export function parseInfo(line: string): Info | null {
   };
 }
 
-export function whiteScore(score: Score, turn: "white" | "black"): Score {
+export function whiteScore(score: Score, turn: Color): Score {
   if (turn === "white") return score;
   return "cp" in score ? { cp: -score.cp } : { mate: -score.mate };
 }
@@ -42,6 +43,9 @@ export function formatScore(white: Score): string {
   if (pawns === 0) return "0.0";
   return `${white.cp > 0 ? "+" : "-"}${pawns.toFixed(1)}`;
 }
+
+export const pillSide = (white: Score): Color =>
+  formatScore(white).startsWith("-") ? "black" : "white";
 
 export function pvToSans(fen: string, uci: string[], max = 16): string[] {
   const chess = new Chess(fen);

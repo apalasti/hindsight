@@ -4,37 +4,34 @@ import type { Key } from "@lichess-org/chessground/types";
 import "@lichess-org/chessground/assets/chessground.base.css";
 import "@lichess-org/chessground/assets/chessground.brown.css";
 import "@lichess-org/chessground/assets/chessground.cburnett.css";
-import { useEffect, useRef, type PointerEvent } from "react";
-import type { Position } from "@/review/positions";
+import { useEffect, useMemo, useRef, type PointerEvent } from "react";
+import { legalDests, type Color, type Position } from "@/chess/position";
 import "./board.css";
 import { MarkLayer } from "./MarkLayer";
 import { ResizeHandle } from "./ResizeHandle";
 import { NO_MARKS, type Marks } from "./marks";
 
-export type Movable = {
-  dests: Map<Key, Key[]>;
-  onMove(from: Key, to: Key): void;
-};
-
 export function Board({
   position,
   orientation,
   marks = NO_MARKS,
-  movable,
+  onMove,
   onResizeStart,
 }: {
   position: Position;
-  orientation: "white" | "black";
+  orientation: Color;
   marks?: Marks;
-  movable?: Movable;
+  onMove?(from: Key, to: Key): void;
   onResizeStart?(e: PointerEvent<HTMLElement>): void;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
-  const onMove = useRef(movable?.onMove);
+  const moveHandler = useRef(onMove);
   useEffect(() => {
-    onMove.current = movable?.onMove;
+    moveHandler.current = onMove;
   });
+  const movable = onMove !== undefined;
+  const dests = useMemo(() => legalDests(position.fen), [position.fen]);
 
   useEffect(() => {
     const cg = Chessground(element.current!, {
@@ -68,12 +65,12 @@ export function Board({
             free: false,
             showDests: true,
             color: position.turn,
-            dests: movable.dests,
-            events: { after: (from, to) => onMove.current?.(from, to) },
+            dests,
+            events: { after: (from, to) => moveHandler.current?.(from, to) },
           }
         : { color: undefined, dests: new Map() },
     });
-  }, [position, orientation, movable, marks.squares]);
+  }, [position, orientation, movable, dests, marks.squares]);
 
   return (
     <div className="relative aspect-square w-(--board) shadow-[0_2px_14px_rgba(0,0,0,.45)]">

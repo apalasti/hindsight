@@ -4,12 +4,17 @@ import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlparse
 
 import chess
 import chess.pgn
 
 RESULTS = ("1-0", "0-1", "1/2-1/2")
+UNKNOWN_DATE = "????.??.??"
+NO_TIME_CONTROL = "-"
+
+Color = Literal["white", "black"]
 
 
 class IllegalPathError(Exception):
@@ -51,8 +56,8 @@ class Game:
     white_elo: int | None = None
     black_elo: int | None = None
     url: str | None = None
-    time_control: str = "-"
-    date: str = "????.??.??"
+    time_control: str = NO_TIME_CONTROL
+    date: str = UNKNOWN_DATE
     result: str = "*"
 
     @classmethod
@@ -73,16 +78,16 @@ class Game:
         return cls(
             id=_game_id(parsed),
             player=player,
-            white=parsed.headers.get("White", "?"),
-            black=parsed.headers.get("Black", "?"),
+            white=headers.get("White", "?"),
+            black=headers.get("Black", "?"),
             moves=[node.move for node in nodes],
             start=parsed.board(),
             comments=[" ".join(node.comments) for node in nodes],
-            white_elo=_rating(parsed.headers.get("WhiteElo")),
-            black_elo=_rating(parsed.headers.get("BlackElo")),
+            white_elo=_rating(headers.get("WhiteElo")),
+            black_elo=_rating(headers.get("BlackElo")),
             url=link if "://" in link else None,
-            time_control=headers.get("TimeControl", "-"),
-            date=headers.get("Date", "????.??.??"),
+            time_control=headers.get("TimeControl", NO_TIME_CONTROL),
+            date=headers.get("Date", UNKNOWN_DATE),
             result=result if result in RESULTS else "*",
         )
 
@@ -121,15 +126,15 @@ class Game:
         dots = "." if self.color(ply) == "white" else "..."
         return f"{number}{dots}{self.played(ply)}"
 
-    def color(self, ply: int) -> str:
+    def color(self, ply: int) -> Color:
         """Side that moves at ply: white or black."""
         return "white" if self.board(ply).turn == chess.WHITE else "black"
 
-    def elo(self, color: str) -> int | None:
+    def elo(self, color: Color) -> int | None:
         """Rating of the white or black side."""
         return self.white_elo if color == "white" else self.black_elo
 
-    def player_color(self, player: str | None) -> str:
+    def player_color(self, player: str | None) -> Color:
         """white or black: the side the named player has."""
         if not player:
             raise ValueError("no player set: cannot tell which side is the player")

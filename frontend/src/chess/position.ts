@@ -1,18 +1,21 @@
 import type { Key } from "@lichess-org/chessground/types";
 import { Chess } from "chess.js";
 
+export type Color = "white" | "black";
+
 export type Position = {
   fen: string;
   san: string | null;
   lastMove: [Key, Key] | null;
   check: boolean;
-  turn: "white" | "black";
+  turn: Color;
 };
 
 export const START_FEN =
   "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-const turnOf = (chess: Chess) => (chess.turn() === "w" ? "white" : "black");
+export const turnOf = (fen: string): Color =>
+  fen.split(" ")[1] === "b" ? "black" : "white";
 
 export function playFrom(fen: string, sans: string[]): Position[] {
   const chess = new Chess(fen);
@@ -22,17 +25,18 @@ export function playFrom(fen: string, sans: string[]): Position[] {
       san: null,
       lastMove: null,
       check: chess.inCheck(),
-      turn: turnOf(chess),
+      turn: turnOf(fen),
     },
   ];
   for (const san of sans) {
     const move = chess.move(san);
+    const next = chess.fen();
     positions.push({
-      fen: chess.fen(),
+      fen: next,
       san: move.san,
       lastMove: [move.from, move.to],
       check: chess.inCheck(),
-      turn: turnOf(chess),
+      turn: turnOf(next),
     });
   }
   return positions;
