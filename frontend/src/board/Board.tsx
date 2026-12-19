@@ -4,10 +4,11 @@ import type { Key } from "@lichess-org/chessground/types";
 import "@lichess-org/chessground/assets/chessground.base.css";
 import "@lichess-org/chessground/assets/chessground.brown.css";
 import "@lichess-org/chessground/assets/chessground.cburnett.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type PointerEvent } from "react";
 import type { Position } from "@/review/positions";
 import "./board.css";
 import { MarkLayer } from "./MarkLayer";
+import { ResizeHandle } from "./ResizeHandle";
 import { NO_MARKS, type Marks } from "./marks";
 
 export type Movable = {
@@ -20,11 +21,13 @@ export function Board({
   orientation,
   marks = NO_MARKS,
   movable,
+  onResizeStart,
 }: {
   position: Position;
   orientation: "white" | "black";
   marks?: Marks;
   movable?: Movable;
+  onResizeStart?(e: PointerEvent<HTMLElement>): void;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
@@ -76,6 +79,7 @@ export function Board({
     <div className="relative aspect-square w-(--board) shadow-[0_2px_14px_rgba(0,0,0,.45)]">
       <div ref={element} className="size-full" />
       <MarkLayer arrows={marks.arrows} orientation={orientation} />
+      {onResizeStart && <ResizeHandle onResizeStart={onResizeStart} />}
     </div>
   );
 }

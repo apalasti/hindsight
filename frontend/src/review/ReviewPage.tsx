@@ -17,6 +17,7 @@ import { legalDests } from "./positions";
 import { GameInfo } from "./GameInfo";
 import { MoveList } from "./MoveList";
 import { ReviewLayout } from "./ReviewLayout";
+import { useBoardSize } from "./boardSize";
 
 export function ReviewPage({ id }: { id: string }) {
   const { data, error } = useQuery(reviewQuery(id));
@@ -58,6 +59,7 @@ function Review({ game }: { game: ReviewData["game"] }) {
     initReview,
   );
   useReviewKeys(dispatch);
+  const { layout, size, startDrag } = useBoardSize();
   const position = currentPosition(state);
   const movable = useMemo(
     () => ({
@@ -69,6 +71,8 @@ function Review({ game }: { game: ReviewData["game"] }) {
 
   return (
     <ReviewLayout
+      size={size}
+      layout={layout}
       left={
         <>
           <GameInfo game={game} />
@@ -92,12 +96,13 @@ function Review({ game }: { game: ReviewData["game"] }) {
               position={position}
               orientation={state.orientation}
               movable={movable}
+              onResizeStart={startDrag}
             />
           </div>
           <Controls dispatch={dispatch} />
         </>
       }
-      right={<div className="h-full rounded-md bg-panel" />}
+      right={<div className="min-h-0 flex-1 rounded-md bg-panel" />}
     />
   );
 }

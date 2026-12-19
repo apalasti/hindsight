@@ -1,29 +1,31 @@
 import type { CSSProperties, ReactNode } from "react";
-
-const LEFT = "clamp(220px, 17vw, 272px)";
-const RIGHT = "clamp(340px, 27vw, 440px)";
-
-const style = {
-  "--board": `min(calc(100vh - 74px), calc(100vw - 92px - ${LEFT} - ${RIGHT}))`,
-  gridTemplateColumns: `${LEFT} calc(var(--board) + 28px) ${RIGHT}`,
-  height: "calc(var(--board) + 42px)",
-} as CSSProperties;
+import type { Layout } from "./boardSize";
 
 export function ReviewLayout({
+  size,
+  layout,
   left,
   board,
   right,
 }: {
+  size: number;
+  layout: Layout;
   left: ReactNode;
   board: ReactNode;
   right: ReactNode;
 }) {
+  const style = {
+    "--board": `${size}px`,
+    gridTemplateColumns: `${layout.left}px ${size + 28}px ${layout.right}px`,
+    gridTemplateRows: `${size + 42}px`,
+  } as CSSProperties;
+
   return (
     <div className="grid h-screen place-content-center p-4">
       <div className="grid gap-4" style={style}>
         <div className="flex min-h-0 flex-col gap-2.5">{left}</div>
         <div className="flex min-h-0 flex-col gap-2.5">{board}</div>
-        <div className="min-h-0">{right}</div>
+        <div className="flex min-h-0 flex-col overflow-hidden">{right}</div>
       </div>
     </div>
   );
