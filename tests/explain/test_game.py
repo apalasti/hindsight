@@ -109,3 +109,11 @@ def test_ply_of(game: Game) -> None:
 def test_ply_of_errors(game: Game, text: str, player: str | None, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         game.ply_of(text, player)
+
+
+def test_ratings_from_headers(game: Game, tmp_path: Path) -> None:
+    assert (game.white_elo, game.black_elo) == (1486, 1466)
+    pgn = tmp_path / "game.pgn"
+    pgn.write_text('[White "a"]\n[Black "b"]\n[WhiteElo "?"]\n\n1. e4 e5 *\n')
+    bare = Game.from_pgn(str(pgn))
+    assert (bare.white_elo, bare.black_elo) == (None, None)

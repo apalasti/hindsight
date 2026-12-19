@@ -31,6 +31,10 @@ def _game_id(game: chess.pgn.Game) -> str:
     return hashlib.sha256(f"{headers}\n{moves}".encode()).hexdigest()[:12]
 
 
+def _rating(value: str | None) -> int | None:
+    return int(value) if value and value.isdigit() else None
+
+
 @dataclass
 class Game:
     """A parsed game."""
@@ -42,6 +46,8 @@ class Game:
     moves: list[chess.Move]
     start: chess.Board
     comments: list[str]
+    white_elo: int | None = None
+    black_elo: int | None = None
 
     @classmethod
     def from_pgn(cls, path: str, player: str | None = None) -> Game:
@@ -63,6 +69,8 @@ class Game:
             moves=[node.move for node in nodes],
             start=parsed.board(),
             comments=[" ".join(node.comments) for node in nodes],
+            white_elo=_rating(parsed.headers.get("WhiteElo")),
+            black_elo=_rating(parsed.headers.get("BlackElo")),
         )
 
     def _check(self, ply: int) -> None:
