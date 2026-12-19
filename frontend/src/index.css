@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --color-panel: #211f1c;
+  --color-panel-2: #2a2724;
+  --color-sunk: #1b1a17;
+  --color-line: #312e2a;
+  --color-line-2: #433f39;
+  --color-strong: #f1ede6;
+  --color-faint: #67625b;
+  --color-link: #79aee3;
+  --color-accent-bg: rgba(59, 123, 191, 0.28);
+  --color-good: #84b356;
+  --color-miss: #d9a441;
+  --color-mistake: #dc6450;
+  --color-explain: #8c99ab;
+}
+
+:root {
+  --background: #161512;
+  --foreground: #cfcac2;
+  --card: #211f1c;
+  --card-foreground: #cfcac2;
+  --popover: #211f1c;
+  --popover-foreground: #cfcac2;
+  --primary: #3b7bbf;
+  --primary-foreground: #fff;
+  --secondary: #2a2724;
+  --secondary-foreground: #cfcac2;
+  --muted: #2a2724;
+  --muted-foreground: #8d877e;
+  --accent: #2a2724;
+  --accent-foreground: #f1ede6;
+  --destructive: #dc6450;
+  --border: #433f39;
+  --input: #433f39;
+  --ring: #3b7bbf;
+  --radius: 6px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: #433f39 transparent;
+  }
+  body {
+    @apply bg-background font-sans text-[14px] leading-normal text-foreground antialiased;
+    overflow: hidden;
+  }
+}

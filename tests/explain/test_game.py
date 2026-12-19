@@ -117,3 +117,33 @@ def test_ratings_from_headers(game: Game, tmp_path: Path) -> None:
     pgn.write_text('[White "a"]\n[Black "b"]\n[WhiteElo "?"]\n\n1. e4 e5 *\n')
     bare = Game.from_pgn(str(pgn))
     assert (bare.white_elo, bare.black_elo) == (None, None)
+
+
+def test_header_fields(game: Game) -> None:
+    assert game.url == "https://www.chess.com/game/live/186802833334"
+    assert game.time_control == "900+10"
+    assert game.date == "2026.11.08"
+    assert game.result == "1-0"
+
+
+def test_header_defaults(tmp_path: Path) -> None:
+    pgn = tmp_path / "game.pgn"
+    pgn.write_text('[Site "Chess.com"]\n[White "a"]\n[Black "b"]\n\n1. e4 e5 *\n')
+    bare = Game.from_pgn(str(pgn))
+    assert (bare.url, bare.time_control, bare.date) == (None, "-", "????.??.??")
+
+
+@pytest.mark.parametrize("stored", ["*", "2-0", "", "1/2"])
+def test_unknown_result_is_star(tmp_path: Path, stored: str) -> None:
+    pgn = tmp_path / "game.pgn"
+    pgn.write_text(f'[Result "{stored}"]\n[White "a"]\n[Black "b"]\n\n1. e4 e5 *\n')
+    assert Game.from_pgn(str(pgn)).result == "*"
+
+
+def test_player_color_is_public(game: Game) -> None:
+    assert game.player_color("PALASTIANDRAS") == "black"
+    assert game.player_color("nice66_come") == "white"
+
+
+def test_sans_match_played(game: Game) -> None:
+    assert game.sans() == [game.played(i) for i in range(len(game.moves))]

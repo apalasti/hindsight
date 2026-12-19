@@ -1,0 +1,89 @@
+"""The review endpoint's data: one game folder read into a Review."""
+
+import re
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
+
+from hindsight.explain.game import Game
+
+Result = Literal["1-0", "0-1", "1/2-1/2", "*"]
+Color = Literal["white", "black"]
+
+
+class GameNotFoundError(Exception):
+    """The id is malformed or the game folder has no game.pgn."""
+
+
+class BrokenFileError(Exception):
+    """A file of the game cannot be used."""
+
+    def __init__(self, file: str, reason: str) -> None:
+        super().__init__(f"{file}: {reason}")
+        self.file = file
+        self.reason = reason
+
+
+class Camel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class Side(Camel):
+    name: str
+    rating: int | None
+
+
+class Move(Camel):
+    san: str
+    clock: float | None
+
+
+class ReviewGame(Camel):
+    id: str
+    url: str | None
+    white: Side
+    black: Side
+    player: Color
+    time_control: str
+    date: str
+    result: Result
+    moves: list[Move]
+
+
+class Review(Camel):
+    game: ReviewGame
+    moments: list[dict[str, Any]]
+    explanations: list[dict[str, Any]]
+
+
+def load_review(games: Path, id: str, player: str | None) -> Review:
+    """Read games/<id>/game.pgn into a Review."""
+    path = games / id / "game.pgn"
+    if not re.fullmatch(r"[A-Za-z0-9]+", id) or not path.is_file():
+        raise GameNotFoundError(id)
+    file = f"{id}/game.pgn"
+    try:
+        game = Game.from_pgn(str(path), player)
+        color = game.player_color(player)
+    except (OSError, UnicodeDecodeError, ValueError) as error:
+        raise BrokenFileError(file, str(error)) from None
+    moves = [
+        Move(san=san, clock=game.clocks(ply)) for ply, san in enumerate(game.sans())
+    ]
+    return Review(
+        game=ReviewGame(
+            id=id,
+            url=game.url,
+            white=Side(name=game.white, rating=game.white_elo),
+            black=Side(name=game.black, rating=game.black_elo),
+            player=color,
+            time_control=game.time_control,
+            date=game.date,
+            result=game.result,
+            moves=moves,
+        ),
+        moments=[],
+        explanations=[],
+    )

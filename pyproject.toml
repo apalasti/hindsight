@@ -6,12 +6,15 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "chess>=2.0.0",
+    "fastapi>=0.168.3",
     "opentelemetry-sdk>=1.46.1",
     "pydantic-ai-slim[openai]>=2.81.0",
+    "uvicorn>=0.58.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]

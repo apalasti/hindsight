@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 import chess
 import chess.pgn
 
+RESULTS = ("1-0", "0-1", "1/2-1/2")
+
 
 class IllegalPathError(Exception):
     """Raised when a move path is not legal from a position."""
@@ -48,6 +50,10 @@ class Game:
     comments: list[str]
     white_elo: int | None = None
     black_elo: int | None = None
+    url: str | None = None
+    time_control: str = "-"
+    date: str = "????.??.??"
+    result: str = "*"
 
     @classmethod
     def from_pgn(cls, path: str, player: str | None = None) -> Game:
@@ -61,6 +67,9 @@ class Game:
             raise ValueError(f"cannot parse {path}: {parsed.errors[0]}")
 
         nodes = list(parsed.mainline())
+        headers = parsed.headers
+        link = headers.get("Link", "")
+        result = headers.get("Result", "*")
         return cls(
             id=_game_id(parsed),
             player=player,
@@ -71,6 +80,10 @@ class Game:
             comments=[" ".join(node.comments) for node in nodes],
             white_elo=_rating(parsed.headers.get("WhiteElo")),
             black_elo=_rating(parsed.headers.get("BlackElo")),
+            url=link if "://" in link else None,
+            time_control=headers.get("TimeControl", "-"),
+            date=headers.get("Date", "????.??.??"),
+            result=result if result in RESULTS else "*",
         )
 
     def _check(self, ply: int) -> None:
@@ -93,6 +106,15 @@ class Game:
         self._check(ply)
         return self.board(ply).san(self.moves[ply])
 
+    def sans(self) -> list[str]:
+        """SAN of every move."""
+        board = self.start.copy()
+        out = []
+        for move in self.moves:
+            out.append(board.san(move))
+            board.push(move)
+        return out
+
     def move_label(self, ply: int) -> str:
         """Numbered SAN of the move at ply, like 7...b5 or 8.Bb3."""
         number = self.board(ply).fullmove_number
@@ -107,7 +129,8 @@ class Game:
         """Rating of the white or black side."""
         return self.white_elo if color == "white" else self.black_elo
 
-    def _player_color(self, player: str | None) -> str:
+    def player_color(self, player: str | None) -> str:
+        """white or black: the side the named player has."""
         if not player:
             raise ValueError("no player set: cannot tell which side is the player")
         if player.casefold() == self.white.casefold():
@@ -122,7 +145,7 @@ class Game:
         """Return player or opponent for the move at ply."""
         return (
             "player"
-            if self.color(ply) == self._player_color(self.player)
+            if self.color(ply) == self.player_color(self.player)
             else "opponent"
         )
 
@@ -165,7 +188,7 @@ class Game:
         elif dots == "...":
             color = "black"
         else:
-            color = self._player_color(player)
+            color = self.player_color(player)
         first = 2 * (self.start.fullmove_number - 1) + (
             0 if self.start.turn == chess.WHITE else 1
         )
