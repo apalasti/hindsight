@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, reviewQuery } from "@/api/review";
-import { useReducer } from "react";
+import { useMemo, useReducer } from "react";
+import type { Key } from "@lichess-org/chessground/types";
 import type { Review as ReviewData } from "@/api/types";
 import { Board } from "@/board/Board";
 import { Controls } from "./Controls";
 import { useReviewKeys } from "./keys";
 import {
   currentGamePly,
+  currentLineStep,
   currentPosition,
   initReview,
   reviewReducer,
 } from "./state";
+import { legalDests } from "./positions";
 import { GameInfo } from "./GameInfo";
 import { MoveList } from "./MoveList";
 import { ReviewLayout } from "./ReviewLayout";
@@ -55,6 +58,14 @@ function Review({ game }: { game: ReviewData["game"] }) {
     initReview,
   );
   useReviewKeys(dispatch);
+  const position = currentPosition(state);
+  const movable = useMemo(
+    () => ({
+      dests: legalDests(position.fen),
+      onMove: (from: Key, to: Key) => dispatch({ type: "pieceMove", from, to }),
+    }),
+    [position.fen],
+  );
 
   return (
     <ReviewLayout
@@ -66,7 +77,10 @@ function Review({ game }: { game: ReviewData["game"] }) {
             moves={game.moves}
             result={game.result}
             current={currentGamePly(state)}
+            line={state.line}
+            lineStep={currentLineStep(state)}
             onSelect={(ply) => dispatch({ type: "select", ply })}
+            onSelectLine={(step) => dispatch({ type: "selectLine", step })}
           />
         </>
       }
@@ -75,8 +89,9 @@ function Review({ game }: { game: ReviewData["game"] }) {
           <div className="flex gap-2">
             <div className="w-5 shrink-0" />
             <Board
-              position={currentPosition(state)}
+              position={position}
               orientation={state.orientation}
+              movable={movable}
             />
           </div>
           <Controls dispatch={dispatch} />

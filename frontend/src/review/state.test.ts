@@ -1,10 +1,16 @@
+import type { Key } from "@lichess-org/chessground/types";
 import { describe, expect, it } from "vitest";
 import { playFrom } from "./positions";
 import {
   currentGamePly,
+  currentLineStep,
   currentPosition,
+  followGame,
   initReview,
   reviewReducer,
+  setLine,
+  type Action,
+  type ReviewState,
 } from "./state";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -90,5 +96,168 @@ describe("flip", () => {
 describe("playFrom", () => {
   it("throws on an illegal SAN", () => {
     expect(() => playFrom(START, ["e4", "e4"])).toThrow();
+  });
+});
+
+const act = (state: ReviewState, ...actions: Action[]) =>
+  actions.reduce(reviewReducer, state);
+const move = (from: Key, to: Key): Action => ({ type: "pieceMove", from, to });
+const nav = (to: "start" | "back" | "forward" | "end"): Action => ({
+  type: "nav",
+  to,
+});
+
+describe("pieceMove", () => {
+  it("advances along the game when it equals the game move", () => {
+    const state = act(fresh(), move("e2", "e4"));
+    expect(state.cursor).toEqual({ ply: 1, step: 0 });
+    expect(state.line).toBeNull();
+  });
+
+  it("starts a line when it differs from the game move", () => {
+    const state = act(fresh(), move("d2", "d4"));
+    expect(state.line).toMatchObject({ from: 0, sans: ["d4"] });
+    expect(state.cursor).toEqual({ ply: 0, step: 1 });
+    expect(currentGamePly(state)).toBeNull();
+    expect(currentLineStep(state)).toBe(1);
+    expect(currentPosition(state).lastMove).toEqual(["d2", "d4"]);
+  });
+
+  it("extends the line at its end", () => {
+    const state = act(fresh(), move("d2", "d4"), move("d7", "d5"));
+    expect(state.line?.sans).toEqual(["d4", "d5"]);
+    expect(state.cursor.step).toBe(2);
+  });
+
+  it("cuts the tail after the cursor", () => {
+    const state = act(
+      fresh(),
+      move("d2", "d4"),
+      move("d7", "d5"),
+      nav("back"),
+      move("g8", "f6"),
+    );
+    expect(state.line?.sans).toEqual(["d4", "Nf6"]);
+    expect(state.cursor.step).toBe(2);
+  });
+
+  it("does not advance inside a line, even on the game's next move", () => {
+    const state = act(
+      fresh(),
+      move("d2", "d4"),
+      move("d7", "d5"),
+      move("e2", "e4"),
+    );
+    expect(state.line?.sans).toEqual(["d4", "d5", "e4"]);
+    expect(state.cursor).toEqual({ ply: 0, step: 3 });
+  });
+
+  it("replaces a line sitting at step 0 when the move equals the game move", () => {
+    const state = act(
+      fresh(),
+      move("d2", "d4"),
+      nav("start"),
+      move("e2", "e4"),
+    );
+    expect(state.line?.sans).toEqual(["e4"]);
+    expect(state.cursor).toEqual({ ply: 0, step: 1 });
+  });
+
+  it("ignores an illegal move", () => {
+    const state = fresh();
+    expect(reviewReducer(state, move("e2", "e5"))).toBe(state);
+  });
+
+  it("queens a pawn reaching the last rank", () => {
+    const game = ["a4", "h5", "a5", "h4", "a6", "h3", "axb7", "hxg2"];
+    const state = act(
+      initReview({ sans: game, player: "white" }),
+      nav("end"),
+      move("b7", "a8"),
+    );
+    expect(state.line?.sans).toEqual(["bxa8=Q"]);
+    expect(currentPosition(state).fen.split(" ")[0].split("/")[0]).toMatch(
+      /^Q/,
+    );
+  });
+});
+
+describe("navigation with a line", () => {
+  const lined = () =>
+    act(fresh(), move("d2", "d4"), move("d7", "d5"), move("c2", "c4"));
+
+  it("forward stops at the end of the line", () => {
+    const state = lined();
+    expect(reviewReducer(state, nav("forward"))).toBe(state);
+  });
+
+  it("back steps inside the line", () => {
+    const state = act(lined(), nav("back"));
+    expect(state.cursor).toEqual({ ply: 0, step: 2 });
+    expect(state.line?.sans).toHaveLength(3);
+    expect(act(state, nav("forward")).cursor.step).toBe(3);
+  });
+
+  it("start goes to the line start and keeps the line", () => {
+    const state = act(lined(), nav("start"));
+    expect(state.cursor).toEqual({ ply: 0, step: 0 });
+    expect(state.line).not.toBeNull();
+    expect(currentLineStep(state)).toBeNull();
+    expect(currentGamePly(state)).toBeNull();
+    expect(reviewReducer(state, nav("start"))).toBe(state);
+  });
+
+  it("back at the line start removes the line", () => {
+    const from = act(fresh(), { type: "select", ply: 2 }, move("b1", "c3"));
+    const state = act(from, nav("back"), nav("back"));
+    expect(state.line).toBeNull();
+    expect(state.cursor).toEqual({ ply: 2, step: 0 });
+    expect(currentGamePly(state)).toBe(2);
+  });
+
+  it("end goes to the last step of the line", () => {
+    const state = act(lined(), nav("start"), nav("end"));
+    expect(state.cursor).toEqual({ ply: 0, step: 3 });
+  });
+
+  it("a game move click removes the line", () => {
+    const state = act(lined(), { type: "select", ply: 3 });
+    expect(state.line).toBeNull();
+    expect(state.cursor).toEqual({ ply: 3, step: 0 });
+  });
+
+  it("a line move click puts the board there", () => {
+    const state = act(lined(), { type: "selectLine", step: 2 });
+    expect(state.cursor).toEqual({ ply: 0, step: 2 });
+    expect(currentPosition(state).san).toBe("d5");
+    const none = fresh();
+    expect(reviewReducer(none, { type: "selectLine", step: 1 })).toBe(none);
+  });
+
+  it("flip keeps the line", () => {
+    const state = lined();
+    const flipped = act(state, { type: "flip" });
+    expect(flipped.line).toBe(state.line);
+    expect(flipped.cursor).toEqual(state.cursor);
+  });
+});
+
+describe("followGame and setLine", () => {
+  it("follows the game, then leaves it", () => {
+    const state = followGame(fresh(), 0, ["e4", "e5", "d4"]);
+    expect(state.line).toMatchObject({ from: 2, sans: ["d4"] });
+    expect(state.cursor).toEqual({ ply: 2, step: 1 });
+  });
+
+  it("stays on the game when every move is a game move", () => {
+    const state = followGame(fresh(), 0, ["e4", "e5", "Nf3"]);
+    expect(state.line).toBeNull();
+    expect(state.cursor).toEqual({ ply: 3, step: 0 });
+  });
+
+  it("setLine with no moves goes to the game position", () => {
+    const state = setLine(fresh(), 3, [], 0);
+    expect(state.line).toBeNull();
+    expect(state.cursor.ply).toBe(3);
   });
 });

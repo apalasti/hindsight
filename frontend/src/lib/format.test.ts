@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTimeControl, moveRows, outcome } from "./format";
+import { formatTimeControl, lineTokens, moveRows, outcome } from "./format";
 
 describe("formatTimeControl", () => {
   it.each([
@@ -46,5 +46,29 @@ describe("moveRows", () => {
       { number: 2, white: "Nf3" },
     ]);
     expect("black" in rows[1]).toBe(false);
+  });
+});
+
+describe("lineTokens", () => {
+  it("opens with Black's number and an ellipsis", () => {
+    expect(lineTokens(13, ["b5", "Bb3", "d6"])).toEqual([
+      { step: 1, san: "b5", number: "7..." },
+      { step: 2, san: "Bb3", number: "8." },
+      { step: 3, san: "d6", number: null },
+    ]);
+  });
+
+  it("numbers a line from the start position", () => {
+    expect(lineTokens(0, ["d4", "d5", "c4"])).toEqual([
+      { step: 1, san: "d4", number: "1." },
+      { step: 2, san: "d5", number: null },
+      { step: 3, san: "c4", number: "2." },
+    ]);
+  });
+
+  it("numbers a line after Black's move", () => {
+    expect(lineTokens(2, ["Nf3"])).toEqual([
+      { step: 1, san: "Nf3", number: "2." },
+    ]);
   });
 });

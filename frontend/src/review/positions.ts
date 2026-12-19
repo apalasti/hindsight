@@ -39,3 +39,21 @@ export function playFrom(fen: string, sans: string[]): Position[] {
 }
 
 export const gamePositions = (sans: string[]) => playFrom(START_FEN, sans);
+
+export function legalDests(fen: string): Map<Key, Key[]> {
+  const dests = new Map<Key, Key[]>();
+  for (const move of new Chess(fen).moves({ verbose: true })) {
+    const list = dests.get(move.from);
+    if (list) list.push(move.to);
+    else dests.set(move.from, [move.to]);
+  }
+  return dests;
+}
+
+export function sanOf(fen: string, from: Key, to: Key): string | null {
+  try {
+    return new Chess(fen).move({ from, to, promotion: "q" }).san;
+  } catch {
+    return null;
+  }
+}
