@@ -1,4 +1,4 @@
-"""Explain one game move: the shared body of the CLI and the explain endpoint."""
+"""Explain one game move: run the loop and write its Explanation."""
 
 import asyncio
 import json
@@ -36,13 +36,9 @@ class SetupError(Exception):
 
 @dataclass(frozen=True)
 class Outcome:
-    explanation: Explanation | None
+    explanation: Explanation | None  # None unless the run passes the check
     errors: list[str]
     trace: Path
-
-    @property
-    def passed(self) -> bool:
-        return self.explanation is not None and not self.errors
 
 
 def make_model(config: Config, key: str) -> Model:
@@ -65,9 +61,7 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
     if not key:
         raise SetupError("OLLAMA_API_KEY is not set")
     try:
-        engine = Engine(
-            config.stockfish, config.depth, config.threads, config.engine_cache
-        )
+        engine = Engine.from_config(config)
         engine.lines(game.board(ply), 1)
     except (OSError, ValueError, chess.engine.EngineError) as e:
         raise SetupError(f"cannot start stockfish {config.stockfish!r}: {e}") from e
@@ -92,36 +86,36 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
         )
         log.info("trace: %s", path)
 
-        explanation, errors = asyncio.run(
-            loop.run(
-                make_model(config, key),
-                ExplainPrompter(game, engine, ply, config),
-                ExplainParser(game, ply, config),
-                ExplainChecker(game, engine, ply, config),
-                tools(game, engine, ply, config),
-                config.attempts,
-                provider,
-                UsageLimits(tool_calls_limit=config.tool_calls_limit),
-                labels={"game": game.id, "ply": ply},
+        try:
+            explanation, errors = asyncio.run(
+                loop.run(
+                    make_model(config, key),
+                    ExplainPrompter(game, engine, ply, config),
+                    ExplainParser(game, ply, config),
+                    ExplainChecker(game, engine, ply, config),
+                    tools(game, engine, ply, config),
+                    config.attempts,
+                    provider,
+                    UsageLimits(tool_calls_limit=config.tool_calls_limit),
+                    labels={"game": game.id, "ply": ply},
+                )
             )
-        )
-        provider.shutdown()
-        spans_file.close()
-    return Outcome(explanation, errors, path)
+        finally:
+            provider.shutdown()
+            spans_file.close()
+    passed = explanation is not None and not errors
+    return Outcome(explanation if passed else None, errors, path)
 
 
 def write_explanation(path: Path, explanation: Explanation) -> None:
     """Write the Explanation as JSON through a temp file and a rename."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        "w", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
-    ) as tmp:
-        tmp_path = Path(tmp.name)
-        try:
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(name)
+    try:
+        with os.fdopen(fd, "w") as tmp:
             tmp.write(json.dumps(explanation.dump(), indent=2) + "\n")
-            tmp.flush()
-            tmp.close()
-            tmp_path.replace(path)
-        except BaseException:
-            tmp_path.unlink(missing_ok=True)
-            raise
+        tmp_path.replace(path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise

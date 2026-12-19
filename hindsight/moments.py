@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, TypedDict
 
 from hindsight.explain.config import Config
 from hindsight.explain.engine import Engine
@@ -11,10 +11,17 @@ from hindsight.maia import Maia
 
 Kind = Literal["miss", "blunder", "mistake", "tricky"]
 
+
+class Moment(TypedDict):
+    ply: int
+    kind: Kind
+
+
 BLUNDER = 15
 MISTAKE = 10
 TRICKY_DROP = 5
 TRAP_DROP = 10
+MISS_OPPONENT_DROP = 10
 TRAP_ODDS = 0.5
 TOP_MASS = 0.9
 CAP = 6
@@ -35,16 +42,14 @@ class _Candidate:
 
 def pick_moments(
     game: Game, engine: Engine | None = None, maia: Maia | None = None
-) -> list[dict]:
+) -> list[Moment]:
     """Moments of the Player's moves, at most CAP, sorted by ply."""
     if game.white_elo is None or game.black_elo is None:
         raise ValueError("both ratings are needed in the PGN to pick Moments")
     if engine is None:
         config = Config.load(None)
-        with Engine(
-            config.stockfish, config.depth, config.threads, config.engine_cache
-        ) as own:
-            return pick_moments(game, own, maia)
+        with Engine.from_config(config) as owned:
+            return pick_moments(game, owned, maia)
     if maia is None:
         maia = Maia()
 
@@ -56,9 +61,15 @@ def pick_moments(
     for ply in range(len(game.moves)):
         if game.mover(ply) != "player":
             continue
-        candidate = _classify(game, engine, maia, drops, ply)
+        candidate, odds = _classify(game, engine, maia, drops, ply)
+        log.debug(
+            "ply %d: drop %.1f, trap odds %s, %s",
+            ply,
+            drops[ply],
+            "n/a" if odds is None else f"{odds:.2f}",
+            candidate.kind if candidate else "-",
+        )
         if candidate:
-            log.debug("%s", candidate)
             candidates.append(candidate)
 
     chosen: list[_Candidate] = []
@@ -69,30 +80,26 @@ def pick_moments(
         else:
             pool.sort(key=lambda c: (-c.drop, c.ply))
         chosen += pool[: CAP - len(chosen)]
-    return [{"ply": c.ply, "kind": c.kind} for c in sorted(chosen, key=_ply)]
-
-
-def _ply(candidate: _Candidate) -> int:
-    return candidate.ply
+    return [{"ply": c.ply, "kind": c.kind} for c in sorted(chosen, key=lambda c: c.ply)]
 
 
 def _classify(
     game: Game, engine: Engine, maia: Maia, drops: list[float], ply: int
-) -> _Candidate | None:
+) -> tuple[_Candidate | None, float | None]:
     drop = drops[ply]
-    if ply >= 1 and drops[ply - 1] >= TRAP_DROP and drop >= MISTAKE:
-        return _Candidate(ply, "miss", drop)
+    if ply >= 1 and drops[ply - 1] >= MISS_OPPONENT_DROP and drop >= MISTAKE:
+        return _Candidate(ply, "miss", drop), None
     if drop >= BLUNDER:
-        return _Candidate(ply, "blunder", drop)
+        return _Candidate(ply, "blunder", drop), None
     if drop >= MISTAKE:
-        return _Candidate(ply, "mistake", drop)
+        return _Candidate(ply, "mistake", drop), None
     if drop >= TRICKY_DROP:
-        return None
+        return None, None
     odds, dropping = _trap_odds(game, engine, maia, ply)
     if odds < TRAP_ODDS:
-        return None
+        return None, odds
     reply = game.moves[ply + 1].uci() if ply + 1 < len(game.moves) else None
-    return _Candidate(ply, "tricky", drop, odds, reply in dropping)
+    return _Candidate(ply, "tricky", drop, odds, reply in dropping), odds
 
 
 def _trap_odds(
@@ -101,10 +108,11 @@ def _trap_odds(
     after = game.board(ply + 1)
     if after.is_game_over():
         return 0.0, set()
-    player_white = game.color(ply) == "white"
-    player_elo = game.white_elo if player_white else game.black_elo
-    opponent_elo = game.black_elo if player_white else game.white_elo
-    probs = maia(after, self_elo=opponent_elo, oppo_elo=player_elo)
+    player_color = game.color(ply)
+    opponent_color = "black" if player_color == "white" else "white"
+    probs = maia(
+        after, self_elo=game.elo(opponent_color), oppo_elo=game.elo(player_color)
+    )
 
     odds, mass, dropping = 0.0, 0.0, set()
     for uci, prob in sorted(probs.items(), key=lambda item: -item[1]):

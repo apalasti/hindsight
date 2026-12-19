@@ -13,6 +13,8 @@ from typing import Self
 import chess
 import chess.engine
 
+from hindsight.explain.config import Config
+
 CLAMP = 1000
 MATE_CP = 2000
 
@@ -88,6 +90,10 @@ class Engine:
         self._engine: chess.engine.SimpleEngine | None = None
         self._cache: dict = _read_cache(self.cache_path)
         self._dirty = self.cache_path.exists() and not self._cache
+
+    @classmethod
+    def from_config(cls, config: Config) -> Self:
+        return cls(config.stockfish, config.depth, config.threads, config.engine_cache)
 
     def __enter__(self) -> Self:
         return self

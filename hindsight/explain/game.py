@@ -103,6 +103,10 @@ class Game:
         """Side that moves at ply: white or black."""
         return "white" if self.board(ply).turn == chess.WHITE else "black"
 
+    def elo(self, color: str) -> int | None:
+        """Rating of the white or black side."""
+        return self.white_elo if color == "white" else self.black_elo
+
     def _player_color(self, player: str | None) -> str:
         if not player:
             raise ValueError("no player set: cannot tell which side is the player")

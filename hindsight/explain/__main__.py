@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         log.error("%s", e)
         return 2
 
-    if not outcome.passed:
+    if outcome.explanation is None:
         log.warning(
             "no attempt passes the check; %s (trace: %s); best attempt has %d errors:",
             "nothing written" if args.out else "nothing printed",
@@ -66,7 +66,6 @@ def main(argv: list[str] | None = None) -> int:
             log.warning("  %s", error)
         return 1
     log.info("best attempt passes the check")
-    assert outcome.explanation is not None
     if args.out:
         write_explanation(Path(args.out), outcome.explanation)
         log.info("wrote %s", args.out)
