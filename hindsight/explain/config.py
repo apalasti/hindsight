@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Self
 
 ENV_PREFIX = "HINDSIGHT_EXPLAIN_"
+DEFAULT_PATH = "config/explain.json"
 POSITIVE = ("attempts", "tool_calls_limit", "depth", "top_lines", "line_plies")
 
 
@@ -39,12 +40,17 @@ class Config:
     engine_cache: str = "data/explain/engine-cache.json"
 
     @classmethod
-    def load(cls, path: str | None) -> Self:
-        """Merge defaults, the JSON file and HINDSIGHT_EXPLAIN_* env vars."""
+    def load(cls, path: str | None, default: str | None = None) -> Self:
+        """Merge defaults, the JSON file and HINDSIGHT_EXPLAIN_* env vars.
+
+        The file is `path`, else env HINDSIGHT_EXPLAIN_CONFIG, else `default` when it exists.
+        """
         hints = typing.get_type_hints(cls)
         kinds = {f.name: hints[f.name] for f in fields(cls)}
         values: dict[str, Any] = {}
         path = path or os.environ.get(f"{ENV_PREFIX}CONFIG") or None
+        if path is None and default and Path(default).exists():
+            path = default
         if path:
             data = _read(path)
             unknown = sorted(data.keys() - kinds.keys())

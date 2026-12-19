@@ -17,6 +17,23 @@ def test_defaults() -> None:
     assert Config.load(None).player is None
 
 
+def test_default_file_used_when_no_path_given(tmp_path: Path) -> None:
+    default = write(tmp_path, {"player": "me"})
+    assert Config.load(None, default).player == "me"
+    assert Config.load(None, str(tmp_path / "missing.json")) == Config()
+
+
+def test_path_and_env_beat_default_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    default = write(tmp_path, {"player": "me"})
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps({"player": "you"}))
+    assert Config.load(str(other), default).player == "you"
+    monkeypatch.setenv("HINDSIGHT_EXPLAIN_CONFIG", str(other))
+    assert Config.load(None, default).player == "you"
+
+
 def test_json_overrides_defaults(tmp_path: Path) -> None:
     config = Config.load(
         write(tmp_path, {"attempts": 4, "player": "me", "tol": 8, "model": "m"})
