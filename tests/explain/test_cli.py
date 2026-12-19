@@ -8,6 +8,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCall
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 import hindsight.explain.__main__ as cli
+from hindsight.explain import run
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 STOCKFISH = shutil.which("stockfish")
@@ -113,13 +114,17 @@ def scripted_model(output: dict) -> FunctionModel:
 
 
 def run_cli(
-    output: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seen: dict
+    output: dict,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    seen: dict,
+    *extra: str,
 ) -> int:
     def make_model(config, key):
         seen["key"] = key
         return scripted_model(output)
 
-    monkeypatch.setattr(cli, "make_model", make_model)
+    monkeypatch.setattr(run, "make_model", make_model)
     monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_PLAYER", "palastiandras")
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_DEPTH", "8")
@@ -127,7 +132,7 @@ def run_cli(
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_STOCKFISH", STOCKFISH or "stockfish")
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_TRACE_DIR", str(tmp_path / "traces"))
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_ENGINE_CACHE", str(tmp_path / "cache.json"))
-    return cli.main([str(PGN), "7"])
+    return cli.main([str(PGN), "7", *extra])
 
 
 @pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
@@ -180,3 +185,51 @@ def test_failing_explanation_is_not_printed(
     assert out == ""
     assert "nothing printed" in logs
     assert "move:b4" in logs
+
+
+@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
+def test_out_writes_passing_explanation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+) -> None:
+    out = tmp_path / "game" / "explanations" / "13.json"
+    code = run_cli(OUTPUT, tmp_path, monkeypatch, {}, "--out", str(out))
+
+    assert code == 0
+    assert capsys.readouterr().out == ""
+    result = json.loads(out.read_text())
+    assert result["id"] == "186802833334:13:b5"
+    assert list(result) == ["v", "id", "game", "ply", "move", "side", "sections", "by"]
+    assert [p.name for p in out.parent.iterdir()] == ["13.json"]
+
+
+@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
+def test_out_failing_run_keeps_old_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+) -> None:
+    out = tmp_path / "out" / "13.json"
+    out.parent.mkdir()
+    out.write_text("old")
+    bad = json.loads(json.dumps(OUTPUT))
+    bad["sections"][0]["blocks"][0]["text"] = "[7...b5](move:b4) is bad."
+
+    assert run_cli(bad, tmp_path, monkeypatch, {}, "--out", str(out)) == 1
+    assert out.read_text() == "old"
+    assert [p.name for p in out.parent.iterdir()] == ["13.json"]
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
+def test_out_overwrites_old_file_on_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = tmp_path / "out" / "13.json"
+    out.parent.mkdir()
+    out.write_text("old")
+
+    assert run_cli(OUTPUT, tmp_path, monkeypatch, {}, "--out", str(out)) == 0
+    assert json.loads(out.read_text())["id"] == "186802833334:13:b5"
+    assert [p.name for p in out.parent.iterdir()] == ["13.json"]
