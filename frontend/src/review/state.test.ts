@@ -1,11 +1,14 @@
 import type { Key } from "@lichess-org/chessground/types";
 import { describe, expect, it } from "vitest";
+import type { Explanation } from "@/api/types";
 import type { Color } from "@/chess/position";
 import {
   boardMarks,
   currentPosition,
   initReview,
   moveListView,
+  ownerOf,
+  railView,
   reviewReducer,
   type Action,
   type Nav,
@@ -302,5 +305,113 @@ describe("boardMarks", () => {
       squares: [],
     });
     expect(boardMarks(fresh(), null)).toEqual({ arrows: [], squares: [] });
+  });
+});
+
+const long = [
+  "e4",
+  "e5",
+  "Bc4",
+  "Nf6",
+  "Nc3",
+  "Bc5",
+  "d3",
+  "O-O",
+  "Bg5",
+  "h6",
+  "Bh4",
+  "c6",
+  "Qf3",
+  "b5",
+  "Bb3",
+  "d6",
+  "h3",
+  "Nbd7",
+  "a3",
+  "Bb7",
+  "Nge2",
+  "Qc7",
+  "Ng3",
+  "d5",
+  "Nf5",
+  "Nh7",
+  "exd5",
+  "cxd5",
+  "Nxd5",
+  "Bxd5",
+  "Bxd5",
+  "Qa5+",
+];
+
+const expl = (ply: number): Explanation => ({
+  v: 1,
+  id: `g:${ply}:${long[ply]}`,
+  game: "g",
+  ply,
+  move: long[ply],
+  side: "player",
+  sections: [],
+  by: { model: "m", engine: "e", depth: 1 },
+});
+const at = (ply: number) =>
+  reviewReducer(initReview({ sans: long, player: "black" }), {
+    type: "select",
+    ply,
+  });
+describe("owner", () => {
+  const ownerPly = (state: ReviewState, ...plies: number[]) =>
+    ownerOf(state, plies.map(expl))?.ply ?? null;
+
+  it("is the Explanation at the board's position or whose move was just played", () => {
+    const owners = [20, 21, 22, 23].map((ply) => ownerPly(at(ply), 21));
+    expect(owners).toEqual([null, 21, 21, null]);
+  });
+
+  it("lets the earlier Explanation win, whatever the input order", () => {
+    expect(ownerPly(at(22), 21, 22)).toBe(21);
+    expect(ownerPly(at(22), 22, 21)).toBe(21);
+    expect(ownerPly(at(23), 22, 21)).toBe(22);
+  });
+
+  it("is kept while the Player explores a line", () => {
+    const off = act(at(22), move("d3", "d4"));
+    expect(off.line).not.toBeNull();
+    expect(ownerPly(off, 21)).toBe(21);
+    const wandering = act(off, move("d6", "d5"), nav("back"), nav("forward"));
+    expect(ownerPly(wandering, 21)).toBe(21);
+    expect(ownerPly(act(off, { type: "selectLine", step: 1 }), 21)).toBe(21);
+    expect(ownerPly(act(at(21), { type: "playLine", sans: ["a5"] }), 21)).toBe(
+      21,
+    );
+    expect(ownerPly(act(off, nav("back"), nav("back")), 21)).toBe(21);
+  });
+
+  it("is gone when a game move far away is clicked", () => {
+    const off = act(at(22), move("d3", "d4"));
+    expect(ownerPly(act(off, { type: "select", ply: 30 }), 21)).toBeNull();
+  });
+
+  it("is kept when the board is flipped", () => {
+    expect(ownerPly(act(at(22), { type: "flip" }), 21)).toBe(21);
+  });
+});
+
+describe("railView", () => {
+  const explanation = expl(21);
+
+  it("shows the start text only at the start with no line", () => {
+    expect(railView(at(0), [])).toEqual({ kind: "start" });
+    expect(railView(act(at(0), move("d2", "d4")), [])).toEqual({
+      kind: "empty",
+    });
+    expect(railView(at(5), [])).toEqual({ kind: "empty" });
+  });
+
+  it("shows the owner's Explanation", () => {
+    expect(railView(at(22), [explanation])).toEqual({
+      kind: "explanation",
+      explanation,
+    });
+    expect(railView(at(25), [explanation])).toEqual({ kind: "empty" });
   });
 });

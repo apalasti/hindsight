@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable
 from pathlib import Path
 
@@ -104,3 +105,61 @@ def assert_broken(client: TestClient, reason: str = "") -> None:
     detail = response.json()["detail"]
     assert detail.startswith(f"{ID}/game.pgn: ")
     assert reason in detail
+
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/explanations"
+
+
+def write_explanation(games: Path, name: str, **changes: object) -> None:
+    data = json.loads((FIXTURES / "21.json").read_text())
+    data.update(changes)
+    folder = games / ID / "explanations"
+    folder.mkdir(exist_ok=True)
+    (folder / name).write_text(json.dumps(data))
+
+
+def test_explanations_come_sorted_by_ply(client: TestClient, games: Path) -> None:
+    write_explanation(games, "21.json")
+    write_explanation(games, "13.json", id=f"{ID}:13:b5", ply=13, move="b5")
+    explanations = client.get(f"/api/games/{ID}").json()["explanations"]
+    assert [e["ply"] for e in explanations] == [13, 21]
+    assert explanations[1] == json.loads((FIXTURES / "21.json").read_text())
+
+
+def test_empty_explanations_folder_gives_none(client: TestClient, games: Path) -> None:
+    (games / ID / "explanations").mkdir()
+    assert client.get(f"/api/games/{ID}").json()["explanations"] == []
+
+
+@pytest.mark.parametrize(
+    ("name", "changes"),
+    [
+        ("21.json", {"game": "999"}),
+        ("13.json", {}),
+        ("200.json", {"ply": 200}),
+        ("21.json", {"move": "a5"}),
+        ("21.json", {"sections": None}),
+        ("21.json", {"extra": 1}),
+        ("x.json", {}),
+    ],
+)
+def test_broken_explanation_is_broken_file(
+    client: TestClient, games: Path, name: str, changes: dict[str, object]
+) -> None:
+    write_explanation(games, name, **changes)
+    assert_broken_explanation(client, name)
+
+
+def test_unparseable_explanation_is_broken_file(
+    client: TestClient, games: Path
+) -> None:
+    folder = games / ID / "explanations"
+    folder.mkdir()
+    (folder / "21.json").write_text("not json")
+    assert_broken_explanation(client, "21.json")
+
+
+def assert_broken_explanation(client: TestClient, name: str) -> None:
+    response = client.get(f"/api/games/{ID}")
+    assert response.status_code == 500
+    assert response.json()["detail"].startswith(f"{ID}/explanations/{name}: ")

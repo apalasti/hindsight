@@ -4,9 +4,10 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic.alias_generators import to_camel
 
+from hindsight.explain.contract import Explanation
 from hindsight.explain.game import Color, Game
 
 Result = Literal["1-0", "0-1", "1/2-1/2", "*"]
@@ -84,5 +85,38 @@ def load_review(games: Path, id: str, player: str | None) -> Review:
             moves=moves,
         ),
         moments=[],
-        explanations=[],
+        explanations=load_explanations(games / id / "explanations", id, game),
     )
+
+
+def load_explanations(folder: Path, id: str, game: Game) -> list[dict[str, Any]]:
+    """Read explanations/<ply>.json, sorted by ply."""
+    if not folder.is_dir():
+        return []
+    sans = game.sans()
+    found: list[Explanation] = []
+    for path in sorted(folder.glob("*.json")):
+        file = f"{id}/explanations/{path.name}"
+        if not path.stem.isdecimal():
+            raise BrokenFileError(file, "file name is not <ply>.json")
+        try:
+            explanation = Explanation.model_validate_json(path.read_text())
+        except (OSError, UnicodeDecodeError) as error:
+            raise BrokenFileError(file, str(error)) from None
+        except ValidationError as error:
+            reason = " ".join(str(error).splitlines()[:3])
+            raise BrokenFileError(file, reason) from None
+        ply = explanation.ply
+        if explanation.game != id:
+            raise BrokenFileError(file, f"game {explanation.game} is not {id}")
+        if ply != int(path.stem):
+            raise BrokenFileError(file, f"ply {ply} does not match the file name")
+        if ply not in range(len(sans)):
+            raise BrokenFileError(file, f"ply {ply} is not a game move")
+        if explanation.move != sans[ply]:
+            raise BrokenFileError(
+                file,
+                f"move {explanation.move} is not the game move at ply {ply} ({sans[ply]})",
+            )
+        found.append(explanation)
+    return [e.dump() for e in sorted(found, key=lambda e: e.ply)]

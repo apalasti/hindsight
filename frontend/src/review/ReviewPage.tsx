@@ -13,8 +13,10 @@ import {
   currentPosition,
   initReview,
   moveListView,
+  railView,
   reviewReducer,
 } from "./state";
+import { Rail } from "./rail/Rail";
 import { GameInfo } from "./GameInfo";
 import { MoveList } from "./MoveList";
 import { ReviewLayout } from "./ReviewLayout";
@@ -50,10 +52,16 @@ export function ReviewPage({ id }: { id: string }) {
   }
   if (!data) return null;
 
-  return <Review game={data.game} />;
+  return <Review game={data.game} explanations={data.explanations} />;
 }
 
-function Review({ game }: { game: ReviewData["game"] }) {
+function Review({
+  game,
+  explanations,
+}: {
+  game: ReviewData["game"];
+  explanations: ReviewData["explanations"];
+}) {
   const [state, dispatch] = useReducer(
     reviewReducer,
     { sans: game.moves.map((m) => m.san), player: game.player },
@@ -64,7 +72,14 @@ function Review({ game }: { game: ReviewData["game"] }) {
   const position = currentPosition(state);
 
   const [engineOn, setEngineOn] = useState(true);
-  const { lines, depth, score, best, fresh } = useStockfish(position.fen, engineOn);
+  const { lines, depth, score, best, fresh } = useStockfish(
+    position.fen,
+    engineOn,
+  );
+  const rail = useMemo(
+    () => railView(state, explanations),
+    [state, explanations],
+  );
   const marks = useMemo(() => boardMarks(state, best), [state, best]);
 
   return (
@@ -106,7 +121,7 @@ function Review({ game }: { game: ReviewData["game"] }) {
           <Controls dispatch={dispatch} />
         </>
       }
-      right={<div className="min-h-0 flex-1 rounded-md bg-panel" />}
+      right={<Rail view={rail} game={game} />}
     />
   );
 }

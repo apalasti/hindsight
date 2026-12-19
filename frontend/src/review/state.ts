@@ -7,6 +7,7 @@ import {
   type Position,
 } from "@/chess/position";
 import type { Marks } from "@/board/marks";
+import type { Explanation } from "@/api/types";
 import type { Best } from "@/engine/view";
 
 export type Nav = "start" | "back" | "forward" | "end";
@@ -17,6 +18,7 @@ export type ReviewState = {
   line: Line | null;
   cursor: Cursor;
   orientation: Color;
+  anchor: number;
 };
 
 export type Action =
@@ -39,6 +41,7 @@ export function initReview({
     line: null,
     cursor: { ply: 0, step: 0 },
     orientation: player,
+    anchor: 0,
   };
 }
 
@@ -49,7 +52,7 @@ export const currentPosition = (state: ReviewState): Position =>
 
 function goGame(state: ReviewState, ply: number): ReviewState {
   if (state.line === null && state.cursor.ply === ply) return state;
-  return { ...state, line: null, cursor: { ply, step: 0 } };
+  return { ...state, line: null, cursor: { ply, step: 0 }, anchor: ply };
 }
 
 function extendLine(state: ReviewState, sans: string[]): ReviewState {
@@ -130,4 +133,32 @@ export function boardMarks(_state: ReviewState, best: Best | null): Marks {
     arrows: best ? [{ from: best.from, to: best.to, kind: "ghost" }] : [],
     squares: [],
   };
+}
+
+export function ownerOf(
+  state: ReviewState,
+  explanations: Explanation[],
+): Explanation | null {
+  const near = explanations.filter(
+    (e) => e.ply === state.anchor || e.ply === state.anchor - 1,
+  );
+  return near.reduce<Explanation | null>(
+    (first, e) => (first === null || e.ply < first.ply ? e : first),
+    null,
+  );
+}
+
+export type RailView =
+  | { kind: "explanation"; explanation: Explanation }
+  | { kind: "start" }
+  | { kind: "empty" };
+
+export function railView(
+  state: ReviewState,
+  explanations: Explanation[],
+): RailView {
+  const explanation = ownerOf(state, explanations);
+  if (explanation) return { kind: "explanation", explanation };
+  if (state.line === null && state.cursor.ply === 0) return { kind: "start" };
+  return { kind: "empty" };
 }

@@ -1,0 +1,55 @@
+{
+  "v": 1,
+  "id": "186802833334:21:Qc7",
+  "game": "186802833334",
+  "ply": 21,
+  "move": "Qc7",
+  "side": "player",
+  "sections": [
+    {
+      "id": "played",
+      "heading": "What you played: [11...Qc7](move:Qc7)",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "[11...Qc7](move:Qc7) takes your queen off [d8](sq:d8), where it guarded the [f6](sq:f6) knight. The knight now has **two guards**, the [d7](sq:d7) and the [g7](sq:g7) pawn, against two attackers, the [f3](sq:f3) queen and the [h4](sq:h4) bishop."
+        },
+        {
+          "type": "text",
+          "text": "White has *not castled*, so White can push the g-pawn. [12.g4](move:g4) aims [g5](sq:g5) at the knight, and White's rook comes to the g-file behind it."
+        },
+        {
+          "type": "text",
+          "text": "# Not a heading\n\n- not a list item"
+        },
+        {
+          "type": "line",
+          "id": "punish",
+          "label": "How White punishes it",
+          "moves": [
+            { "san": "g4", "note": "Threatens [g5](sq:g5)." },
+            { "san": "a5", "weak": true },
+            { "san": "g5" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "best",
+      "heading": "The best move: [11...a5](move:a5)",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "[11...a5](move:a5) keeps your queen on [d8](sq:d8), so the [f6](sq:f6) knight keeps three guards. The pawn goes for [...a4](move:a5,Bb3,a4) against the [b3](sq:b3) bishop. Now [12.g4](move:a5,g4) does not work: the engine prefers your side after it."
+        },
+        {
+          "type": "line",
+          "id": "best",
+          "label": "White's best",
+          "moves": [{ "san": "a5" }, { "san": "Bb3" }, { "san": "a4" }]
+        }
+      ]
+    }
+  ],
+  "by": { "model": "hand-written", "engine": "stockfish", "depth": 20 }
+}
