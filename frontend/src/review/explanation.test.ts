@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Review } from "@/api/types";
-import { clockLine, moveLabel } from "./explanation";
+import type { Explanation, Review } from "@/api/types";
+import { clockLine, moveLabel, withExplanation } from "./explanation";
 
 const game = (
   player: "white" | "black",
@@ -49,5 +49,21 @@ describe("clockLine", () => {
     expect(clockLine(game("white", [59.99, 3725.9]), 2)).toBe(
       "You 0:59 · Black 1:02:05",
     );
+  });
+});
+
+describe("withExplanation", () => {
+  const e = (ply: number, move = `m${ply}`) => ({ ply, move }) as Explanation;
+  const review = (...explanations: Explanation[]) =>
+    ({ game: { id: "g" }, moments: [], explanations }) as unknown as Review;
+
+  it("inserts in ply order", () => {
+    const result = withExplanation(review(e(5), e(20)), e(12));
+    expect(result.explanations.map((x) => x.ply)).toEqual([5, 12, 20]);
+  });
+
+  it("replaces the Explanation of the same ply", () => {
+    const result = withExplanation(review(e(5), e(12, "old")), e(12, "new"));
+    expect(result.explanations.map((x) => x.move)).toEqual(["m5", "new"]);
   });
 });

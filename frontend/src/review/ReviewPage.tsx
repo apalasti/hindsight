@@ -24,6 +24,7 @@ import { GameInfo } from "./GameInfo";
 import { MoveList } from "./MoveList";
 import { ReviewLayout } from "./ReviewLayout";
 import { useBoardSize } from "./boardSize";
+import { useExplain } from "./useExplain";
 
 export function ReviewPage({ id, m }: { id: string; m?: number }) {
   const { data, error } = useQuery(reviewQuery(id));
@@ -88,6 +89,7 @@ function Review({
   useReviewKeys(dispatch);
   const { layout, size, startDrag } = useBoardSize();
   const position = currentPosition(state);
+  const explain = useExplain(game.id);
 
   const [engineOn, setEngineOn] = useState(true);
   const { lines, depth, score, best, fresh } = useStockfish(
@@ -162,6 +164,8 @@ function Review({
           state={state}
           dispatch={dispatch}
           setHover={setHover}
+          explainStatus={explain.status}
+          onExplain={explain.start}
         />
       }
     />

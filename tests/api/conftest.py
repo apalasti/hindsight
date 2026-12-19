@@ -43,3 +43,17 @@ def make_client(games: Path) -> Callable[[str | None], TestClient]:
 @pytest.fixture
 def client(make_client: Callable[[str | None], TestClient]) -> TestClient:
     return make_client("palastiandras")
+
+
+type ExplainFn = Callable[[Game, int, Config], Outcome]
+
+
+@pytest.fixture
+def make_explain_client(games: Path) -> Callable[[ExplainFn], TestClient]:
+    def make(explain_fn: ExplainFn) -> TestClient:
+        return TestClient(
+            create_app(games, Config(player="palastiandras"), explain_fn),
+            raise_server_exceptions=False,
+        )
+
+    return make

@@ -306,6 +306,7 @@ export function feedbackAnchor(
 export type RailView =
   | { kind: "explanation"; explanation: Explanation }
   | { kind: "start" }
+  | { kind: "explain"; ply: number }
   | { kind: "empty" };
 
 export function railView(
@@ -314,6 +315,9 @@ export function railView(
 ): RailView {
   const explanation = ownerOf(state, explanations);
   if (explanation) return { kind: "explanation", explanation };
-  if (state.line === null && state.cursor.ply === 0) return { kind: "start" };
+  if (state.line === null) {
+    if (state.cursor.ply === 0) return { kind: "start" };
+    return { kind: "explain", ply: state.cursor.ply - 1 };
+  }
   return { kind: "empty" };
 }

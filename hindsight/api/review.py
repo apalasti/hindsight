@@ -76,16 +76,19 @@ def game_folder(games: Path, id: str) -> Path:
     return folder
 
 
+def load_game(folder: Path, id: str, player: str | None) -> tuple[Game, Color]:
+    """Read game.pgn in the folder; raise BrokenFileError if it cannot be used."""
+    try:
+        game = Game.from_pgn(str(folder / "game.pgn"), player)
+        return game, game.player_color(player)
+    except (OSError, UnicodeDecodeError, ValueError) as error:
+        raise BrokenFileError(f"{id}/game.pgn", str(error)) from None
+
+
 def load_review(games: Path, id: str, player: str | None) -> Review:
     """Read games/<id>/game.pgn into a Review."""
     folder = game_folder(games, id)
-    path = folder / "game.pgn"
-    file = f"{id}/game.pgn"
-    try:
-        game = Game.from_pgn(str(path), player)
-        color = game.player_color(player)
-    except (OSError, UnicodeDecodeError, ValueError) as error:
-        raise BrokenFileError(file, str(error)) from None
+    game, color = load_game(folder, id, player)
     moves = [
         Move(san=san, clock=game.clocks(ply)) for ply, san in enumerate(game.sans())
     ]

@@ -415,7 +415,6 @@ describe("railView", () => {
     expect(railView(act(at(0), move("d2", "d4")), [])).toEqual({
       kind: "empty",
     });
-    expect(railView(at(5), [])).toEqual({ kind: "empty" });
   });
 
   it("shows the owner's Explanation", () => {
@@ -423,7 +422,41 @@ describe("railView", () => {
       kind: "explanation",
       explanation,
     });
-    expect(railView(at(25), [explanation])).toEqual({ kind: "empty" });
+    expect(railView(at(25), [explanation])).toEqual({
+      kind: "explain",
+      ply: 24,
+    });
+  });
+
+  it("offers the last game move, whichever colour played it", () => {
+    expect(railView(at(5), [])).toEqual({ kind: "explain", ply: 4 });
+    expect(railView(at(6), [])).toEqual({ kind: "explain", ply: 5 });
+  });
+
+  it("offers nothing when an Explanation owns the board", () => {
+    const one = [expl(5)];
+    expect(railView(at(5), one).kind).toBe("explanation");
+    expect(railView(at(6), one).kind).toBe("explanation");
+  });
+
+  it("offers nothing inside a line", () => {
+    const line = act(at(5), move("a7", "a6"));
+    expect(line.line).not.toBeNull();
+    expect(railView(line, [])).toEqual({ kind: "empty" });
+    expect(railView(act(line, move("a2", "a3")), [])).toEqual({
+      kind: "empty",
+    });
+  });
+
+  it("offers nothing at the end of the game when the last move is explained", () => {
+    const last = long.length - 1;
+    expect(railView(at(long.length), [expl(last)]).kind).toBe("explanation");
+  });
+
+  it("offers the last move after a piece move equal to the game move", () => {
+    const state = act(at(4), move("b1", "c3"));
+    expect(state.cursor.ply).toBe(5);
+    expect(railView(state, [])).toEqual({ kind: "explain", ply: 4 });
   });
 });
 

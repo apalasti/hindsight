@@ -10,6 +10,9 @@ import {
 } from "../state";
 import { ExplanationView } from "./ExplanationView";
 import { FeedbackStrip } from "./FeedbackStrip";
+import { ExplainButton } from "./ExplainButton";
+import { moveLabel } from "../explanation";
+import type { ExplainStatus } from "../useExplain";
 
 export function Rail({
   view,
@@ -20,6 +23,8 @@ export function Rail({
   state,
   dispatch,
   setHover,
+  explainStatus,
+  onExplain,
 }: {
   view: RailView;
   gameId: string;
@@ -29,6 +34,8 @@ export function Rail({
   state: ReviewState;
   dispatch: Dispatch<Action>;
   setHover: (hover: Hover | null) => void;
+  explainStatus: Record<number, ExplainStatus>;
+  onExplain: (ply: number) => void;
 }) {
   const moment =
     view.kind === "explanation"
@@ -49,6 +56,13 @@ export function Rail({
           />
         )}
         {view.kind === "start" && <StartText />}
+        {view.kind === "explain" && (
+          <ExplainButton
+            label={moveLabel(view.ply, game.moves[view.ply].san)}
+            status={explainStatus[view.ply]}
+            onClick={() => onExplain(view.ply)}
+          />
+        )}
         {view.kind === "empty" && <div className="flex-1" />}
       </div>
       <FeedbackStrip gameId={gameId} anchor={anchor} />

@@ -1,4 +1,4 @@
-import type { Review } from "@/api/types";
+import type { Explanation, Review } from "@/api/types";
 
 export function moveLabel(ply: number, san: string): string {
   const number = Math.floor(ply / 2) + 1;
@@ -27,4 +27,15 @@ export function clockLine(game: Review["game"], ply: number): string {
   const youParity = game.player === "white" ? 0 : 1;
   const other = game.player === "white" ? "Black" : "White";
   return `You ${before(youParity)} · ${other} ${before(1 - youParity)}`;
+}
+
+export function withExplanation(
+  review: Review,
+  explanation: Explanation,
+): Review {
+  const others = review.explanations.filter((e) => e.ply !== explanation.ply);
+  return {
+    ...review,
+    explanations: [...others, explanation].sort((a, b) => a.ply - b.ply),
+  };
 }
