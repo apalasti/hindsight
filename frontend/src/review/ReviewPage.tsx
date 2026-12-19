@@ -1,9 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, reviewQuery } from "@/api/review";
-import { useMemo, useReducer } from "react";
+import { useMemo, useReducer, useState } from "react";
 import type { Key } from "@lichess-org/chessground/types";
 import type { Review as ReviewData } from "@/api/types";
 import { Board } from "@/board/Board";
+import { EvalBar } from "@/board/EvalBar";
+import type { Marks } from "@/board/marks";
+import { useStockfish } from "@/engine/useStockfish";
+import { ghostMove } from "@/engine/uci";
+import { StockfishBox } from "./StockfishBox";
 import { Controls } from "./Controls";
 import { useReviewKeys } from "./keys";
 import {
@@ -69,6 +74,16 @@ function Review({ game }: { game: ReviewData["game"] }) {
     [position.fen],
   );
 
+  const [engineOn, setEngineOn] = useState(true);
+  const { result, current } = useStockfish(position.fen, engineOn);
+  const marks = useMemo<Marks>(() => {
+    const best = current ? result?.lines[0] : undefined;
+    return {
+      arrows: best ? [{ ...ghostMove(best.uci), kind: "ghost" }] : [],
+      squares: [],
+    };
+  }, [current, result]);
+
   return (
     <ReviewLayout
       size={size}
@@ -76,7 +91,13 @@ function Review({ game }: { game: ReviewData["game"] }) {
       left={
         <>
           <GameInfo game={game} />
-          <div className="h-[118px] shrink-0" />
+          <StockfishBox
+            result={result}
+            current={current}
+            on={engineOn}
+            onToggle={setEngineOn}
+            onPlayLine={(sans) => dispatch({ type: "playLine", sans })}
+          />
           <MoveList
             moves={game.moves}
             result={game.result}
@@ -91,10 +112,14 @@ function Review({ game }: { game: ReviewData["game"] }) {
       board={
         <>
           <div className="flex gap-2">
-            <div className="w-5 shrink-0" />
+            <EvalBar
+              score={result?.lines[0]?.score ?? null}
+              player={game.player}
+            />
             <Board
               position={position}
               orientation={state.orientation}
+              marks={marks}
               movable={movable}
               onResizeStart={startDrag}
             />

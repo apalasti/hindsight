@@ -261,3 +261,43 @@ describe("followGame and setLine", () => {
     expect(state.cursor.ply).toBe(3);
   });
 });
+
+describe("playLine", () => {
+  it("from the game, the line starts at the board and the board steps in", () => {
+    const at2 = reviewReducer(fresh(), { type: "select", ply: 2 });
+    const state = reviewReducer(at2, {
+      type: "playLine",
+      sans: ["Nf3", "Nc6", "Bc4"],
+    });
+    expect(state.line).toMatchObject({ from: 2, sans: ["Nf3", "Nc6", "Bc4"] });
+    expect(state.cursor).toEqual({ ply: 2, step: 1 });
+  });
+
+  it("keeps the line even when it repeats the game", () => {
+    const at2 = reviewReducer(fresh(), { type: "select", ply: 2 });
+    const state = reviewReducer(at2, {
+      type: "playLine",
+      sans: ["Nf3", "Nc6"],
+    });
+    expect(state.line?.sans).toEqual(["Nf3", "Nc6"]);
+  });
+
+  it("from inside a line, drops the moves after the board", () => {
+    const at2 = reviewReducer(fresh(), { type: "select", ply: 2 });
+    const lined = reviewReducer(at2, {
+      type: "playLine",
+      sans: ["d4", "d5", "c4"],
+    });
+    const second = reviewReducer(lined, { type: "selectLine", step: 2 });
+    const state = reviewReducer(second, {
+      type: "playLine",
+      sans: ["Nf3", "Nf6"],
+    });
+    expect(state.line).toMatchObject({
+      from: 2,
+      sans: ["d4", "d5", "Nf3", "Nf6"],
+    });
+    expect(state.cursor).toEqual({ ply: 2, step: 3 });
+    expect(currentPosition(state).san).toBe("Nf3");
+  });
+});

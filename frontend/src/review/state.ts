@@ -16,6 +16,7 @@ export type Action =
   | { type: "select"; ply: number }
   | { type: "pieceMove"; from: Key; to: Key }
   | { type: "selectLine"; step: number }
+  | { type: "playLine"; sans: string[] }
   | { type: "flip" };
 
 export function initReview({
@@ -141,6 +142,8 @@ export function reviewReducer(state: ReviewState, action: Action): ReviewState {
         return goGame(state, state.cursor.ply + 1);
       return extendLine(state, [san]);
     }
+    case "playLine":
+      return extendLine(state, action.sans, 1);
     case "flip":
       return {
         ...state,
