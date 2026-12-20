@@ -8,7 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from hindsight.analysis.game import Game
-from hindsight.explain.config import DEFAULT_PATH, Config, ConfigError
+from hindsight.config import Config, ConfigError
 from hindsight.explain.run import SetupError, explain_move, write_explanation
 
 log = logging.getLogger("hindsight.explain")
@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--config",
-        help=f"JSON config file (else env HINDSIGHT_EXPLAIN_CONFIG, else {DEFAULT_PATH})",
+        help="JSON config file (else env HINDSIGHT_CONFIG, else config/hindsight.json)",
     )
     parser.add_argument(
         "--out",
@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        config = Config.load(args.config, DEFAULT_PATH)
+        config = Config.load(args.config)
     except ConfigError as e:
         log.error("config: %s", e)
         return 2

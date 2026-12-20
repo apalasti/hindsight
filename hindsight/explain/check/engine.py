@@ -4,9 +4,11 @@ import chess
 
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game, San
+from hindsight.config import Config
 from hindsight.explain.check.walk import lines, parse
-from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation, LineBlock, Section
+
+TOL = 13.5
 
 
 def bare(san: str) -> str:
@@ -34,7 +36,7 @@ def line_errors(
     engine: Engine,
     config: Config,
 ) -> list[str]:
-    """Moves that drop more than config.tol, skipping weak moves and the prefix that follows the game."""
+    """Moves that drop more than TOL, skipping weak moves and the prefix that follows the game."""
     out = []
     board = start.copy()
     in_game = True
@@ -46,11 +48,11 @@ def line_errors(
         in_game = in_game and j < len(rest) and bare(m.san) == rest[j]
         if not in_game and not m.weak:
             jx = engine.judge(board, San(board.san(move)))
-            if jx.drop > config.tol:
+            if jx.drop > TOL:
                 side = "White" if board.turn == chess.WHITE else "Black"
                 out.append(
                     f"{s.id}: line {b.id!r} move {j + 1} ({m.san}) drops {jx.drop:.1f} win points for {side}, "
-                    f"limit {config.tol:g}; Stockfish plays {jx.best}. "
+                    f"limit {TOL:g}; Stockfish plays {jx.best}. "
                     f'Use {jx.best}, or if {m.san} is a deliberate weak move, mark it "weak": true'
                 )
         board.push(move)

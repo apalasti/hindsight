@@ -11,10 +11,9 @@ import re
 import sys
 from pathlib import Path
 
-from hindsight.explain.config import DEFAULT_PATH, Config
+from hindsight.config import Config
 
 TIME_CONTROLS = {"600", "600+5", "900+10"}
-GAMES = Path("data/games")
 LINK = re.compile(r'^\[Link "[^"]*"\]$', re.MULTILINE)
 
 
@@ -28,9 +27,9 @@ def with_link(pgn: str, url: str) -> str:
 
 
 def main(archives: Path | None) -> int:
-    config = Config.load(None, DEFAULT_PATH)
+    config = Config.load()
     if config.player is None:
-        print(f"no player: set it in {DEFAULT_PATH}")
+        print("no player: set it in config/hindsight.json or HINDSIGHT_PLAYER")
         return 2
     archives = archives or Path("data") / config.player
     files = sorted(archives.glob("*.json"))
@@ -48,7 +47,7 @@ def main(archives: Path | None) -> int:
             ):
                 skipped += 1
                 continue
-            pgn = GAMES / game["url"].rstrip("/").rsplit("/", 1)[-1] / "game.pgn"
+            pgn = config.games / game["url"].rstrip("/").rsplit("/", 1)[-1] / "game.pgn"
             if pgn.exists():
                 text = pgn.read_text(encoding="utf-8")
                 if (repaired := with_link(text, game["url"])) != text:

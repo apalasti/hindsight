@@ -12,20 +12,18 @@ from pathlib import Path
 import chess.engine
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
-from pydantic_ai.models import Model
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
-from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.usage import UsageLimits
 
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
+from hindsight.config import Config
 from hindsight.explain import loop
 from hindsight.explain.check import ExplainChecker
-from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation
 from hindsight.explain.parse import ExplainParser
 from hindsight.explain.prompt import ExplainPrompter
 from hindsight.explain.tools import tools
+from hindsight.llm import make_model
 
 log = logging.getLogger("hindsight.explain")
 
@@ -41,34 +39,22 @@ class Outcome:
     trace: Path
 
 
-def make_model(config: Config, key: str) -> Model:
-    """The chat model for the config, with its request settings."""
-    settings = OpenAIChatModelSettings(
-        openai_reasoning_effort=config.reasoning_effort,  # type: ignore[typeddict-item]
-        max_tokens=config.max_tokens,
-        timeout=config.timeout,
-    )
-    return OpenAIChatModel(
-        config.model,
-        provider=OpenAIProvider(base_url=config.base_url, api_key=key),
-        settings=settings,
-    )
-
-
 def explain_move(game: Game, ply: int, config: Config) -> Outcome:
     """Run the explain loop for the game move at `ply`."""
     key = os.environ.get("OLLAMA_API_KEY")
     if not key:
         raise SetupError("OLLAMA_API_KEY is not set")
     try:
-        engine = Engine(config.engine_settings())
+        engine = Engine(config.engine)
         engine.lines(game.at(ply), 1)
     except (OSError, ValueError, chess.engine.EngineError) as e:
-        raise SetupError(f"cannot start stockfish {config.stockfish!r}: {e}") from e
+        raise SetupError(
+            f"cannot start stockfish {config.engine.stockfish!r}: {e}"
+        ) from e
 
     with engine:
         path = (
-            Path(config.trace_dir)
+            config.explain.trace_dir
             / game.id
             / str(ply)
             / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
@@ -89,14 +75,14 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
         try:
             explanation, errors = asyncio.run(
                 loop.run(
-                    make_model(config, key),
+                    make_model(config.llm, key),
                     ExplainPrompter(game, engine, ply, config),
                     ExplainParser(game, ply, config),
                     ExplainChecker(game, engine, ply, config),
                     tools(game, engine, ply, config),
-                    config.attempts,
+                    config.explain.attempts,
                     provider,
-                    UsageLimits(tool_calls_limit=config.tool_calls_limit),
+                    UsageLimits(tool_calls_limit=config.explain.max_tool_calls),
                     labels={"game": game.id, "ply": ply},
                 )
             )

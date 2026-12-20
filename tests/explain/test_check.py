@@ -8,12 +8,12 @@ import pytest
 from hindsight.analysis.engine import Judgement
 from hindsight.analysis.game import Game
 from hindsight.explain.check import ExplainChecker, legal, refs
-from hindsight.explain.config import Config
 from hindsight.explain.contract import By, Explanation, Section
+from tests.configs import make_config
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 PLY = 13
-CONFIG = Config(player="palastiandras")
+CONFIG = make_config()
 
 pytestmark = pytest.mark.skipif(not PGN.exists(), reason="test game missing")
 
@@ -93,7 +93,7 @@ def explanation(game: Game, output: dict[str, Any] | None = None) -> Explanation
         move="b5",
         side="player",
         sections=[Section.model_validate(s) for s in out["sections"]],
-        by=By(model=CONFIG.model, engine="stockfish", depth=CONFIG.depth),
+        by=By(model=CONFIG.llm.model, engine="stockfish", depth=CONFIG.engine.depth),
     )
 
 

@@ -7,12 +7,13 @@ import pytest
 from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.game import Game, San
 from hindsight.explain import prompt
-from hindsight.explain.config import Config
+from hindsight.explain.check.engine import TOL
 from hindsight.explain.facts import facts
+from tests.configs import make_config
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 STOCKFISH = shutil.which("stockfish")
-CONFIG = Config(player="palastiandras", depth=8)
+CONFIG = make_config(engine=EngineSettings(depth=8))
 
 pytestmark = pytest.mark.skipif(not PGN.exists(), reason="test game missing")
 needs_stockfish = pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
@@ -46,13 +47,6 @@ def test_system_teaches_the_output_shape() -> None:
     assert "[label](sq:e4)" in text
     assert "never a bare" not in text
     assert "tolerance" not in text
-
-
-def test_system_uses_the_configured_audience() -> None:
-    config = Config(audience="a beginner who knows how the pieces move")
-    text = asyncio.run(prompt.ExplainPrompter(None, None, 0, config).system())
-    assert "The reader is the Player: a beginner who knows how the pieces move." in text
-    assert "1500" not in text
 
 
 def test_render_facts(game: Game) -> None:
@@ -91,9 +85,9 @@ def test_task_for_player_move(game: Game, engine: Engine) -> None:
         in text
     )
     assert "inaccuracy" not in text
-    assert f"Stockfish's top {CONFIG.top_lines} lines here (depth 8" in text
-    assert f"Stockfish's top {CONFIG.top_lines} replies for White after 7...b5" in text
-    assert f"gives away more than {CONFIG.tol:g} win points is an error" in text
+    assert f"Stockfish's top {prompt.TOP_LINES} lines here (depth 8" in text
+    assert f"Stockfish's top {prompt.TOP_LINES} replies for White after 7...b5" in text
+    assert f"gives away more than {TOL:g} win points is an error" in text
     assert "tolerance" not in text
 
     best = engine.judge(game.at(13), San("b5"))
@@ -109,13 +103,16 @@ def test_task_for_player_move(game: Game, engine: Engine) -> None:
 def test_task_for_opponent_move(game: Game, engine: Engine) -> None:
     text = asyncio.run(prompt.ExplainPrompter(game, engine, 14, CONFIG).task())
     assert "played by White (the opponent)" in text
-    assert f"Stockfish's top {CONFIG.top_lines} replies for Black after 8.Bb3" in text
+    assert f"Stockfish's top {prompt.TOP_LINES} replies for Black after 8.Bb3" in text
 
 
 @needs_stockfish
-def test_task_uses_configured_line_count(game: Game, engine: Engine) -> None:
-    config = Config(player="palastiandras", depth=8, top_lines=2, line_plies=3)
-    text = asyncio.run(prompt.ExplainPrompter(game, engine, 13, config).task())
+def test_line_count_follows_the_constants(
+    game: Game, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(prompt, "TOP_LINES", 2)
+    monkeypatch.setattr(prompt, "LINE_PLIES", 3)
+    text = asyncio.run(prompt.ExplainPrompter(game, engine, 13, CONFIG).task())
     assert "Stockfish's top 2 lines here" in text
     rows = [r for r in text.splitlines() if r.startswith(("  -", "  +"))]
     assert len(rows) == 4

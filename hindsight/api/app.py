@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -21,15 +20,16 @@ from hindsight.api.review import (
     game_folder,
     load_review,
 )
-from hindsight.explain.config import Config
+from hindsight.config import Config
 
 
 class ExplainIn(BaseModel):
     ply: int
 
 
-def create_app(games: Path, config: Config, explain: ExplainFn) -> FastAPI:
-    """Build the app over a games folder."""
+def create_app(config: Config, explain: ExplainFn) -> FastAPI:
+    """Build the app over the games folder in the config."""
+    games = config.games
     app = FastAPI()
 
     @app.get("/api/games/{id}", response_model=Review)

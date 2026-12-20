@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from hindsight.analysis.game import Game
 from hindsight.api.app import ExplainFn
-from hindsight.explain.config import Config
+from hindsight.config import Config
 from hindsight.explain.contract import Explanation
 from hindsight.explain.run import Outcome, SetupError
 

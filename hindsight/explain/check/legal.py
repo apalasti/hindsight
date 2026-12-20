@@ -2,8 +2,8 @@
 
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
+from hindsight.config import Config
 from hindsight.explain.check.walk import capture_ok, lines, parse, sans
-from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation
 
 

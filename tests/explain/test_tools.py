@@ -6,13 +6,14 @@ import pytest
 
 from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.game import Game
-from hindsight.explain.config import Config
+from hindsight.explain import prompt
 from hindsight.explain.tools import tools
+from tests.configs import make_config
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 PLY = 13
 STOCKFISH = shutil.which("stockfish")
-CONFIG = Config(top_lines=2, line_plies=4)
+CONFIG = make_config()
 
 pytestmark = pytest.mark.skipif(not PGN.exists(), reason="test game missing")
 
@@ -46,7 +47,11 @@ def test_board_facts(game: Game, tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
-def test_engine_line(game: Game, tmp_path: Path) -> None:
+def test_engine_line(
+    game: Game, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(prompt, "TOP_LINES", 2)
+    monkeypatch.setattr(prompt, "LINE_PLIES", 4)
     with Engine(EngineSettings(STOCKFISH, 8, 1, tmp_path / "c.json")) as engine:
         engine_line = tools(game, engine, PLY, CONFIG)[0]
         text = engine_line(["b5", "Bb3"])
@@ -54,12 +59,12 @@ def test_engine_line(game: Game, tmp_path: Path) -> None:
     assert "depth 8" in text
     assert (
         len([row for row in text.splitlines() if row.startswith("  ")])
-        == CONFIG.top_lines
+        == prompt.TOP_LINES
     )
     sans = [
         [t for t in r.split()[1:] if not t[0].isdigit()] for r in text.splitlines()[1:]
     ]
-    assert max(len(s) for s in sans) == CONFIG.line_plies
+    assert max(len(s) for s in sans) == prompt.LINE_PLIES
     assert "8..." in text
     assert bad.startswith("error:")
     assert "e4" in bad

@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
 from hindsight.analysis.maia import Maia
-from hindsight.explain.config import DEFAULT_PATH, Config
+from hindsight.config import Config
 from hindsight.moments import pick_moments
 
 SAMPLE = "186802833334"
@@ -22,10 +22,10 @@ SOURCE = Path("data/explain/games") / f"{SAMPLE}.pgn"
 
 
 def main(game_id: str) -> int:
-    folder = Path("data/games") / game_id
-    config = Config.load(None, DEFAULT_PATH)
+    config = Config.load()
+    folder = config.games / game_id
     if config.player is None:
-        print(f"no player: set it in {DEFAULT_PATH}")
+        print("no player: set it in config/hindsight.json or HINDSIGHT_PLAYER")
         return 2
     pgn = folder / "game.pgn"
     if not pgn.exists():
@@ -36,7 +36,7 @@ def main(game_id: str) -> int:
         shutil.copy(SOURCE, pgn)
     game = Game.from_pgn(str(pgn), config.player)
 
-    with Engine(config.engine_settings()) as engine:
+    with Engine(config.engine) as engine:
         moments = pick_moments(game, engine, Maia())
 
     explanations = folder / "explanations"

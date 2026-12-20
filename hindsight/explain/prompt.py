@@ -6,9 +6,14 @@ import chess
 
 from hindsight.analysis.engine import Engine, Line, score_text
 from hindsight.analysis.game import Game
-from hindsight.explain.config import Config
+from hindsight.config import Config
+from hindsight.explain.check.engine import TOL
 from hindsight.explain.facts import Facts, facts
 from hindsight.explain.loop import Prompter
+
+TOP_LINES = 3
+LINE_PLIES = 10
+AUDIENCE = "a club player, about 1500 rapid"
 
 VOICE = """Voice:
 - The reader is the Player: {audience}. Call them "you". Call the opponent by colour ("White" or "Black"). The task says which colour the Player had and who made the move explained.
@@ -121,8 +126,8 @@ def engine_lines(engine: Engine, board: chess.Board, config: Config) -> list[str
     """Stockfish's top lines at a board as text rows."""
     if board.is_game_over():
         return [f"  The game is over here ({board.result()})."]
-    lines = engine.lines(board, config.top_lines)
-    return [f"  {line_text(board, line, config.line_plies)}" for line in lines]
+    lines = engine.lines(board, TOP_LINES)
+    return [f"  {line_text(board, line, LINE_PLIES)}" for line in lines]
 
 
 def header(game: Game, ply: int, reply: str | None) -> str:
@@ -167,7 +172,7 @@ def task_text(game: Game, engine: Engine, ply: int, config: Config) -> str:
     label = game.move_label(ply)
     color = game.color(ply).title()
     other = "Black" if color == "White" else "White"
-    n = config.top_lines
+    n = TOP_LINES
 
     judgement = engine.judge(board, san)
     after = game.at(ply, [san])
@@ -179,7 +184,7 @@ def task_text(game: Game, engine: Engine, ply: int, config: Config) -> str:
         "Board facts in this position (before the move):",
         render_facts(facts(board)),
         "",
-        f"Stockfish's top {n} lines here (depth {config.depth}, score from White's view):",
+        f"Stockfish's top {n} lines here (depth {config.engine.depth}, score from White's view):",
         *engine_lines(engine, board, config),
         f"Compared with Stockfish's top choice {numbered(board, judgement.best)}, {label} gives away {judgement.drop} win points.",
         "",
@@ -188,12 +193,12 @@ def task_text(game: Game, engine: Engine, ply: int, config: Config) -> str:
         rows.append("The game is over after this move.")
     else:
         rows.append(f"Stockfish's top {n} replies for {other} after {label}:")
-        rows += [f"  {line_text(after, line, config.line_plies)}" for line in replies]
+        rows += [f"  {line_text(after, line, LINE_PLIES)}" for line in replies]
 
     rows += [
         "",
         "For any other position (after the move, after another move, along a line), call board_facts and engine_line with the path to it.",
-        f"A checked line move that gives away more than {config.tol:g} win points is an error. Use at most {config.tool_calls_limit} tool calls.",
+        f"A checked line move that gives away more than {TOL:g} win points is an error. Use at most {config.explain.max_tool_calls} tool calls.",
         "Write the JSON.",
     ]
     return "\n".join(rows)
@@ -210,8 +215,8 @@ class ExplainPrompter(Prompter):
 
     async def system(self) -> str:
         """Voice, output format and tools."""
-        voice = VOICE.format(audience=self.config.audience)
-        form = FORMAT.format(top_lines=self.config.top_lines)
+        voice = VOICE.format(audience=AUDIENCE)
+        form = FORMAT.format(top_lines=TOP_LINES)
         return f"You write a chess explanation of one move of a game, as JSON.\n\n{voice}\n\n{form}"
 
     async def task(self) -> str:

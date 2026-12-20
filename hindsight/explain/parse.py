@@ -6,7 +6,7 @@ import re
 from pydantic import ValidationError
 
 from hindsight.analysis.game import Game
-from hindsight.explain.config import Config
+from hindsight.config import Config
 from hindsight.explain.contract import By, Draft, Explanation
 from hindsight.explain.loop import ParseError, Parser
 
@@ -74,5 +74,7 @@ class ExplainParser(Parser):
             move=san,
             side=game.mover(ply),
             sections=draft.sections,
-            by=By(model=config.model, engine="stockfish", depth=config.depth),
+            by=By(
+                model=config.llm.model, engine="stockfish", depth=config.engine.depth
+            ),
         )

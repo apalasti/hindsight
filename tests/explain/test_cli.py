@@ -57,11 +57,11 @@ def test_stockfish_start_failure_exits_2(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_PLAYER", "palastiandras")
+    monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
     monkeypatch.setenv(
-        "HINDSIGHT_EXPLAIN_STOCKFISH", str(tmp_path / "no-such-stockfish")
+        "HINDSIGHT_ENGINE_STOCKFISH", str(tmp_path / "no-such-stockfish")
     )
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_ENGINE_CACHE", str(tmp_path / "cache.json"))
+    monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", str(tmp_path / "cache.json"))
     assert cli.main([str(PGN), "7"]) == 2
     out, logs = capsys.readouterr().out, caplog.text
     assert out == ""
@@ -86,7 +86,7 @@ def test_missing_key_exits_2(
     capsys: pytest.CaptureFixture,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_PLAYER", "palastiandras")
+    monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
     assert cli.main([str(PGN), "7"]) == 2
     out, logs = capsys.readouterr().out, caplog.text
     assert out == ""
@@ -126,12 +126,12 @@ def run_cli(
 
     monkeypatch.setattr(run, "make_model", make_model)
     monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_PLAYER", "palastiandras")
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_DEPTH", "8")
+    monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
+    monkeypatch.setenv("HINDSIGHT_ENGINE_DEPTH", "8")
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_ATTEMPTS", "1")
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_STOCKFISH", STOCKFISH or "stockfish")
+    monkeypatch.setenv("HINDSIGHT_ENGINE_STOCKFISH", STOCKFISH or "stockfish")
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_TRACE_DIR", str(tmp_path / "traces"))
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_ENGINE_CACHE", str(tmp_path / "cache.json"))
+    monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", str(tmp_path / "cache.json"))
     return cli.main([str(PGN), "7", *extra])
 
 

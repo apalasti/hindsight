@@ -7,7 +7,7 @@ from typing import Literal, TypedDict
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game, San
 from hindsight.analysis.maia import Maia
-from hindsight.explain.config import Config
+from hindsight.config import Config
 
 Kind = Literal["miss", "blunder", "mistake", "tricky"]
 
@@ -46,7 +46,7 @@ def pick_moments(
     if game.white_elo is None or game.black_elo is None:
         raise ValueError("both ratings are needed in the PGN to pick Moments")
     if engine is None:
-        with Engine(Config.load(None).engine_settings()) as owned:
+        with Engine(Config.load().engine) as owned:
             return pick_moments(game, owned, maia)
     if maia is None:
         maia = Maia()

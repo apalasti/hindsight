@@ -9,7 +9,7 @@ from hindsight.api.review import (
     explanations_folder,
     load_game,
 )
-from hindsight.explain.config import Config
+from hindsight.config import Config
 from hindsight.explain.contract import Explanation
 from hindsight.explain.run import Outcome, SetupError, write_explanation
 

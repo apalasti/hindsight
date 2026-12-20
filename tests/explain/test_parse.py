@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 
 from hindsight.analysis.game import Game
-from hindsight.explain.config import Config
 from hindsight.explain.loop import ParseError
 from hindsight.explain.parse import ExplainParser
+from tests.configs import make_config
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
-CONFIG = Config(player="palastiandras")
+CONFIG = make_config()
 
 pytestmark = pytest.mark.skipif(not PGN.exists(), reason="test game missing")
 
@@ -67,9 +67,9 @@ def test_fixed_fields_and_contract_order():
         "player",
     )
     assert data["by"] == {
-        "model": CONFIG.model,
+        "model": CONFIG.llm.model,
         "engine": "stockfish",
-        "depth": CONFIG.depth,
+        "depth": CONFIG.engine.depth,
     }
     assert data["sections"] == OUTPUT["sections"]
 

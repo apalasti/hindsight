@@ -4,8 +4,8 @@ from collections.abc import Callable
 
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game, IllegalPathError, San
+from hindsight.config import Config
 from hindsight.explain import prompt
-from hindsight.explain.config import Config
 
 
 def make_engine_line(

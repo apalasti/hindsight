@@ -9,10 +9,10 @@ import pytest
 from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.game import Game
 from hindsight.explain.check import ExplainChecker
-from hindsight.explain.config import Config
+from tests.configs import make_config
 from tests.explain.test_check import OUTPUT, PGN, PLY, explanation
 
-CONFIG = Config(player="palastiandras", depth=8)
+CONFIG = make_config(engine=EngineSettings(depth=8))
 
 pytestmark = [
     pytest.mark.skipif(not PGN.exists(), reason="test game missing"),
@@ -28,7 +28,7 @@ def game() -> Game:
 @pytest.fixture(scope="module")
 def engine(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Engine]:
     cache = tmp_path_factory.mktemp("engine") / "cache.json"
-    with Engine(EngineSettings("stockfish", CONFIG.depth, 1, cache)) as eng:
+    with Engine(EngineSettings("stockfish", CONFIG.engine.depth, 1, cache)) as eng:
         yield eng
 
 
