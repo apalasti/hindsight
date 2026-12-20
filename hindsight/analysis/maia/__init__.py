@@ -25,7 +25,7 @@ def _tokens(board: chess.Board) -> np.ndarray:
     return planes
 
 
-def encode(board: chess.Board) -> np.ndarray:
+def _encode(board: chess.Board) -> np.ndarray:
     """(64, 96) input: the last 8 positions, oldest first, short histories padded with the first one."""
     replay = board.root()
     history = [_tokens(replay)]
@@ -65,11 +65,7 @@ class Maia:
     def probabilities(
         self, board: chess.Board, self_elo: int, oppo_elo: int
     ) -> dict[San, float]:
-        """SAN -> probability for the side to move, most likely first; self_elo is the mover's rating.
-
-        The board must carry its move stack: the model reads the last 8 positions.
-        A board built from a FEN has none, and Maia then pads the history with copies of that one position and gives wrong probabilities.
-        """
+        """SAN -> probability for the side to move, best first; the board needs its move stack, as one built from a FEN gives wrong odds."""
         key = (board.root().fen(), tuple(board.move_stack), self_elo, oppo_elo)
         if key not in self._cache:
             self._cache[key] = self._run(board, self_elo, oppo_elo)
@@ -79,7 +75,7 @@ class Maia:
         self, board: chess.Board, self_elo: int, oppo_elo: int
     ) -> dict[San, float]:
         feed = {
-            "tokens": encode(board)[None],
+            "tokens": _encode(board)[None],
             "self_elo": np.array([self_elo], dtype=np.int64),
             "oppo_elo": np.array([oppo_elo], dtype=np.int64),
         }

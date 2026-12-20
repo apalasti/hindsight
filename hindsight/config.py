@@ -33,14 +33,17 @@ SECTIONS: dict[str, type] = {
     "explain": ExplainSettings,
 }
 POSITIVE = (("engine", "depth"), ("explain", "attempts"), ("explain", "max_tool_calls"))
-KNOWN_ENV = {f"{ENV_PREFIX}CONFIG"} | {
-    f"{ENV_PREFIX}{f.name.upper()}" for f in fields(_App)
-}
-KNOWN_ENV |= {
-    f"{ENV_PREFIX}{name.upper()}_{f.name.upper()}"
-    for name, cls in SECTIONS.items()
-    for f in fields(cls)
-}
+
+
+def _env_name(section: str, name: str) -> str:
+    return f"{ENV_PREFIX}{f'{section}_' if section else ''}{name}".upper()
+
+
+KNOWN_ENV = (
+    {f"{ENV_PREFIX}CONFIG"}
+    | {_env_name("", f.name) for f in fields(_App)}
+    | {_env_name(name, f.name) for name, cls in SECTIONS.items() for f in fields(cls)}
+)
 
 
 @dataclass(frozen=True)
@@ -55,10 +58,7 @@ class Config:
 
     @classmethod
     def load(cls, path: str | None = None) -> Self:
-        """Merge defaults, the JSON file and HINDSIGHT_* env vars.
-
-        The file is `path`, else env HINDSIGHT_CONFIG, else DEFAULT_PATH when it exists.
-        """
+        """Merge defaults, the JSON file (path, HINDSIGHT_CONFIG or DEFAULT_PATH) and HINDSIGHT_* env vars."""
         path = path or os.environ.get(f"{ENV_PREFIX}CONFIG") or None
         if path is None and DEFAULT_PATH.exists():
             path = str(DEFAULT_PATH)
@@ -108,7 +108,7 @@ def _merge(settings: type, section: str, raw: dict[str, Any], path: str | None) 
     values: dict[str, Any] = {}
     for name, field in names.items():
         label = f"{section}.{name}" if section else name
-        env = f"{ENV_PREFIX}{f'{section}_' if section else ''}{name}".upper()
+        env = _env_name(section, name)
         if env in os.environ:
             values[name] = _cast(label, os.environ[env], hints[name], f"env {env}")
         elif name in raw:

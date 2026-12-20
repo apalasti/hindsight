@@ -141,7 +141,10 @@ class Game:
 
     def color(self, ply: int) -> Color:
         """Side that moves at ply: white or black."""
-        return "white" if self.at(ply).turn == chess.WHITE else "black"
+        if not 0 <= ply <= len(self.moves):
+            raise IndexError(f"ply {ply} is outside the game (0 to {len(self.moves)})")
+        starts_white = self.start.turn == chess.WHITE
+        return "white" if starts_white == (ply % 2 == 0) else "black"
 
     def elo(self, color: Color) -> int | None:
         """Rating of the white or black side."""

@@ -91,7 +91,7 @@ class Engine:
     """Thread-safe Stockfish with a disk cache keyed by FEN, depth and multipv."""
 
     def __init__(self, settings: EngineSettings = EngineSettings()) -> None:
-        self.settings = settings
+        self._settings = settings
         self.depth = settings.depth
         self._lock = threading.Lock()
         self._engine: chess.engine.SimpleEngine | None = None
@@ -120,13 +120,13 @@ class Engine:
     def _save(self) -> None:
         if not self._dirty:
             return
-        self.settings.cache.parent.mkdir(parents=True, exist_ok=True)
-        self._cache = {**_read_cache(self.settings.cache), **self._cache}
-        tmp = self.settings.cache.with_name(
-            f"{self.settings.cache.name}.{os.getpid()}.tmp"
+        self._settings.cache.parent.mkdir(parents=True, exist_ok=True)
+        self._cache = {**_read_cache(self._settings.cache), **self._cache}
+        tmp = self._settings.cache.with_name(
+            f"{self._settings.cache.name}.{os.getpid()}.tmp"
         )
         tmp.write_text(json.dumps(self._cache))
-        tmp.replace(self.settings.cache)
+        tmp.replace(self._settings.cache)
         self._dirty = False
 
     def _analyse(
@@ -140,10 +140,10 @@ class Engine:
             if key not in self._cache:
                 if self._engine is None:
                     self._engine = chess.engine.SimpleEngine.popen_uci(
-                        self.settings.stockfish
+                        self._settings.stockfish
                     )
                     self._engine.configure(
-                        {"Threads": self.settings.threads, "Hash": 256}
+                        {"Threads": self._settings.threads, "Hash": 256}
                     )
                 infos = self._engine.analyse(
                     board,
@@ -187,7 +187,7 @@ class Engine:
     def judge(self, board: chess.Board, move: San) -> Judgement:
         """Compare a move with Stockfish's top choice in a fixed-width MultiPV search."""
         chosen = board.parse_san(move)
-        if not chosen or chosen not in board.legal_moves:
+        if not chosen:
             raise ValueError(f"{move} is not legal in {board.fen()}")
         lines = self.lines(board, JUDGE_LINES)
         if not lines:
