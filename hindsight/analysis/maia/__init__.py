@@ -6,7 +6,9 @@ import chess
 import numpy as np
 import onnxruntime as ort
 
-MODEL = Path(__file__).resolve().parents[1] / "models" / "maia3-23m.onnx"
+from hindsight.analysis.game import San
+
+MODEL = Path(__file__).resolve().parents[3] / "models" / "maia3-23m.onnx"
 HISTORY = 8
 PROMOTIONS = "qrbn"
 
@@ -52,20 +54,30 @@ def _index(move: chess.Move, turn: chess.Color) -> int:
 
 
 class Maia:
-    """Loads the model once; call it for the probabilities of each legal move."""
+    """Loads the model once; probabilities() gives each legal move's chance for the side to move."""
 
     def __init__(self, model: Path = MODEL) -> None:
         self._session = ort.InferenceSession(
             str(model), providers=["CPUExecutionProvider"]
         )
+        self._cache: dict[tuple, dict[San, float]] = {}
 
-    def __call__(
+    def probabilities(
         self, board: chess.Board, self_elo: int, oppo_elo: int
-    ) -> dict[str, float]:
-        """UCI move -> probability for the side to move; self_elo is the mover's rating.
+    ) -> dict[San, float]:
+        """SAN -> probability for the side to move, most likely first; self_elo is the mover's rating.
 
-        The board must hold the game's moves: the model reads the last 8 positions.
+        The board must carry its move stack: the model reads the last 8 positions.
+        A board built from a FEN has none, and Maia then pads the history with copies of that one position and gives wrong probabilities.
         """
+        key = (board.root().fen(), tuple(board.move_stack), self_elo, oppo_elo)
+        if key not in self._cache:
+            self._cache[key] = self._run(board, self_elo, oppo_elo)
+        return dict(self._cache[key])
+
+    def _run(
+        self, board: chess.Board, self_elo: int, oppo_elo: int
+    ) -> dict[San, float]:
         feed = {
             "tokens": encode(board)[None],
             "self_elo": np.array([self_elo], dtype=np.int64),
@@ -76,4 +88,5 @@ class Maia:
         z = np.array([logits[_index(m, board.turn)] for m in moves], dtype=np.float64)
         z = np.exp(z - z.max())
         z /= z.sum()
-        return {m.uci(): float(p) for m, p in zip(moves, z, strict=True)}
+        ranked = sorted(zip(moves, z, strict=True), key=lambda pair: -pair[1])
+        return {San(board.san(m)): float(p) for m, p in ranked}

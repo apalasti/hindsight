@@ -3,12 +3,12 @@
 import asyncio
 from collections.abc import Callable
 
+from hindsight.analysis.engine import Engine
+from hindsight.analysis.game import Game
 from hindsight.explain.check import engine as engine_check
 from hindsight.explain.check import legal, refs
 from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
 from hindsight.explain.loop import Checker
 
 Category = Callable[[Explanation, Game, Engine, Config], list[str]]

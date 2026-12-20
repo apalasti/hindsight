@@ -2,11 +2,11 @@
 
 import chess
 
+from hindsight.analysis.engine import Engine
+from hindsight.analysis.game import Game, San
 from hindsight.explain.check.walk import lines, parse
 from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation, LineBlock, Section
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
 
 
 def bare(san: str) -> str:
@@ -18,7 +18,7 @@ def errors(
 ) -> list[str]:
     """Errors in the engine category."""
     x = explanation
-    start = game.board(x.ply)
+    start = game.at(x.ply)
     rest = [bare(game.played(p)) for p in range(x.ply, len(game.moves))]
     out = []
     for s, b in lines(x):
@@ -45,7 +45,7 @@ def line_errors(
             break
         in_game = in_game and j < len(rest) and bare(m.san) == rest[j]
         if not in_game and not m.weak:
-            jx = engine.judge(board, move, config.top_lines)
+            jx = engine.judge(board, San(board.san(move)))
             if jx.drop > config.tol:
                 side = "White" if board.turn == chess.WHITE else "Black"
                 out.append(

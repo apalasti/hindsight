@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
+from hindsight.analysis.engine import Engine, EngineSettings
+from hindsight.analysis.game import Game
 from hindsight.explain.check import ExplainChecker
 from hindsight.explain.config import Config
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
 from tests.explain.test_check import OUTPUT, PGN, PLY, explanation
 
 CONFIG = Config(player="palastiandras", depth=8)
@@ -28,7 +28,7 @@ def game() -> Game:
 @pytest.fixture(scope="module")
 def engine(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Engine]:
     cache = tmp_path_factory.mktemp("engine") / "cache.json"
-    with Engine("stockfish", CONFIG.depth, 1, str(cache)) as eng:
+    with Engine(EngineSettings("stockfish", CONFIG.depth, 1, cache)) as eng:
         yield eng
 
 

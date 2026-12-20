@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from hindsight.analysis.game import Game
 from hindsight.api.app import ExplainFn, create_app
 from hindsight.explain.config import Config
-from hindsight.explain.game import Game
 from hindsight.explain.run import Outcome
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/186802833334.pgn"

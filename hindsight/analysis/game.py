@@ -2,9 +2,10 @@
 
 import hashlib
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NewType
 from urllib.parse import urlparse
 
 import chess
@@ -15,6 +16,7 @@ UNKNOWN_DATE = "????.??.??"
 NO_TIME_CONTROL = "-"
 
 Color = Literal["white", "black"]
+San = NewType("San", str)
 
 
 class IllegalPathError(Exception):
@@ -97,38 +99,49 @@ class Game:
                 f"ply {ply} is outside the game (0 to {len(self.moves) - 1})"
             )
 
-    def board(self, ply: int) -> chess.Board:
-        """Position before the move at ply."""
+    def at(self, ply: int, path: Sequence[San] = ()) -> chess.Board:
+        """A new board with the full move stack: the position before ply, then the SAN path played from it."""
         if not 0 <= ply <= len(self.moves):
             raise IndexError(f"ply {ply} is outside the game (0 to {len(self.moves)})")
         board = self.start.copy()
         for move in self.moves[:ply]:
             board.push(move)
+        for index, san in enumerate(path):
+            try:
+                move = board.parse_san(san)
+                if not move:
+                    raise ValueError(san)
+                board.push(move)
+            except ValueError:
+                legal = " ".join(board.san(m) for m in board.legal_moves) or "none"
+                raise IllegalPathError(
+                    f"move {index + 1} of the path, {san}, is illegal in {board.fen()}. Legal moves: {legal}"
+                ) from None
         return board
 
-    def played(self, ply: int) -> str:
+    def played(self, ply: int) -> San:
         """SAN of the move at ply."""
         self._check(ply)
-        return self.board(ply).san(self.moves[ply])
+        return San(self.at(ply).san(self.moves[ply]))
 
-    def sans(self) -> list[str]:
+    def sans(self) -> list[San]:
         """SAN of every move."""
         board = self.start.copy()
         out = []
         for move in self.moves:
-            out.append(board.san(move))
+            out.append(San(board.san(move)))
             board.push(move)
         return out
 
     def move_label(self, ply: int) -> str:
         """Numbered SAN of the move at ply, like 7...b5 or 8.Bb3."""
-        number = self.board(ply).fullmove_number
+        number = self.at(ply).fullmove_number
         dots = "." if self.color(ply) == "white" else "..."
         return f"{number}{dots}{self.played(ply)}"
 
     def color(self, ply: int) -> Color:
         """Side that moves at ply: white or black."""
-        return "white" if self.board(ply).turn == chess.WHITE else "black"
+        return "white" if self.at(ply).turn == chess.WHITE else "black"
 
     def elo(self, color: Color) -> int | None:
         """Rating of the white or black side."""
@@ -162,22 +175,6 @@ class Game:
             return None
         hours, minutes, seconds = found.groups()
         return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
-
-    def play(self, ply: int, path: list[str]) -> chess.Board:
-        """Position after playing SAN moves from the position before ply."""
-        board = self.board(ply)
-        for index, san in enumerate(path):
-            try:
-                move = board.parse_san(san)
-                if not move:
-                    raise ValueError(san)
-                board.push(move)
-            except ValueError:
-                legal = " ".join(board.san(m) for m in board.legal_moves) or "none"
-                raise IllegalPathError(
-                    f"move {index + 1} of the path, {san}, is illegal in {board.fen()}. Legal moves: {legal}"
-                ) from None
-        return board
 
     def ply_of(self, move_text: str, player: str | None) -> int:
         """Resolve 7, 7. or 7... to a ply."""

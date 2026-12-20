@@ -5,9 +5,9 @@ import re
 
 from pydantic import ValidationError
 
+from hindsight.analysis.game import Game
 from hindsight.explain.config import Config
 from hindsight.explain.contract import By, Draft, Explanation
-from hindsight.explain.game import Game
 from hindsight.explain.loop import ParseError, Parser
 
 FENCE = re.compile(r"^```(?:json)?\s*\n?(.*?)\n?```$", re.DOTALL)

@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
+from hindsight.analysis.engine import Engine, EngineSettings
+from hindsight.analysis.game import Game, San
 from hindsight.explain import prompt
 from hindsight.explain.config import Config
-from hindsight.explain.engine import Engine
 from hindsight.explain.facts import facts
-from hindsight.explain.game import Game
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 STOCKFISH = shutil.which("stockfish")
@@ -25,7 +25,9 @@ def game() -> Game:
 
 @pytest.fixture
 def engine(tmp_path: Path):
-    with Engine(STOCKFISH or "stockfish", 8, 1, str(tmp_path / "cache.json")) as e:
+    with Engine(
+        EngineSettings(STOCKFISH or "stockfish", 8, 1, tmp_path / "cache.json")
+    ) as e:
         yield e
 
 
@@ -54,7 +56,7 @@ def test_system_uses_the_configured_audience() -> None:
 
 
 def test_render_facts(game: Game) -> None:
-    text = prompt.render_facts(facts(game.board(14)))
+    text = prompt.render_facts(facts(game.at(14)))
     assert "White to move" in text
     assert "white Bc4: attacked by b5; defended by d3" in text
     assert "Material: White 39, Black 39 (level)" in text
@@ -78,7 +80,7 @@ def test_task_for_player_move(game: Game, engine: Engine) -> None:
     text = asyncio.run(prompt.ExplainPrompter(game, engine, 13, CONFIG).task())
     assert "You (the Player) had Black" in text
     assert "7...b5" in text
-    assert game.board(13).fen() in text
+    assert game.at(13).fen() in text
     assert "played by you (Black)" in text
     assert "What you played" not in text
     assert "Board facts after" not in text
@@ -94,7 +96,7 @@ def test_task_for_player_move(game: Game, engine: Engine) -> None:
     assert f"gives away more than {CONFIG.tol:g} win points is an error" in text
     assert "tolerance" not in text
 
-    best = engine.judge(game.board(13), game.board(13).parse_san("b5"), 3)
+    best = engine.judge(game.at(13), San("b5"))
     assert (
         f"Compared with Stockfish's top choice 7...{best.best}, 7...b5 gives away {best.drop} win points."
         in text

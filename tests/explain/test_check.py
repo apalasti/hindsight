@@ -5,11 +5,11 @@ from typing import Any
 
 import pytest
 
+from hindsight.analysis.engine import Judgement
+from hindsight.analysis.game import Game
 from hindsight.explain.check import ExplainChecker, legal, refs
 from hindsight.explain.config import Config
 from hindsight.explain.contract import By, Explanation, Section
-from hindsight.explain.engine import Judgement
-from hindsight.explain.game import Game
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 PLY = 13
@@ -22,7 +22,7 @@ class FakeEngine:
     def __init__(self, best: str = "g5", drop: float = 7.0) -> None:
         self.best, self.drop = best, drop
 
-    def judge(self, board: Any, move: Any, multipv: int) -> Judgement:
+    def judge(self, board: Any, move: Any) -> Judgement:
         return Judgement(self.best, self.drop)
 
 

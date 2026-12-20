@@ -5,13 +5,13 @@ from collections.abc import Iterator
 
 import chess
 
+from hindsight.analysis.game import Game
 from hindsight.explain.contract import (
     Explanation,
     LineBlock,
     Section,
     TextBlock,
 )
-from hindsight.explain.game import Game
 
 LINK = re.compile(r"\[([^\]]*)\]\(([a-z]+):([^)\s]*)\)")
 SQUARE = re.compile(r"^[a-h][1-8]$")
@@ -90,5 +90,5 @@ def resolve(target: str, ply: int, game: Game) -> chess.Board | None:
     """Board a move target leads to, or None if the target is illegal."""
     if target.startswith("@game:"):
         p = game_ply(target, game)
-        return None if p is None else play(game.board(p), [game.played(p)])
-    return play(game.board(ply), target.split(",")) if target else None
+        return None if p is None else play(game.at(p), [game.played(p)])
+    return play(game.at(ply), target.split(",")) if target else None

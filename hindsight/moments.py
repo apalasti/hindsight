@@ -4,10 +4,10 @@ import logging
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
+from hindsight.analysis.engine import Engine
+from hindsight.analysis.game import Game, San
+from hindsight.analysis.maia import Maia
 from hindsight.explain.config import Config
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
-from hindsight.maia import Maia
 
 Kind = Literal["miss", "blunder", "mistake", "tricky"]
 
@@ -25,7 +25,6 @@ MISS_OPPONENT_DROP = 10
 TRAP_ODDS = 0.5
 TOP_MASS = 0.9
 CAP = 6
-MULTIPV = 3
 FILL_ORDER: tuple[Kind, ...] = ("miss", "blunder", "tricky", "mistake")
 
 log = logging.getLogger("hindsight.moments")
@@ -47,15 +46,14 @@ def pick_moments(
     if game.white_elo is None or game.black_elo is None:
         raise ValueError("both ratings are needed in the PGN to pick Moments")
     if engine is None:
-        config = Config.load(None)
-        with Engine.from_config(config) as owned:
+        with Engine(Config.load(None).engine_settings()) as owned:
             return pick_moments(game, owned, maia)
     if maia is None:
         maia = Maia()
 
     drops = [
-        engine.judge(game.board(ply), move, MULTIPV).drop
-        for ply, move in enumerate(game.moves)
+        engine.judge(game.at(ply), game.played(ply)).drop
+        for ply in range(len(game.moves))
     ]
     candidates = []
     for ply in range(len(game.moves)):
@@ -98,29 +96,26 @@ def _classify(
     odds, dropping = _trap_odds(game, engine, maia, ply)
     if odds < TRAP_ODDS:
         return None, odds
-    reply = game.moves[ply + 1].uci() if ply + 1 < len(game.moves) else None
+    reply = game.played(ply + 1) if ply + 1 < len(game.moves) else None
     return _Candidate(ply, "tricky", drop, odds, reply in dropping), odds
 
 
 def _trap_odds(
     game: Game, engine: Engine, maia: Maia, ply: int
-) -> tuple[float, set[str]]:
-    after = game.board(ply + 1)
+) -> tuple[float, set[San]]:
+    after = game.at(ply + 1)
     if after.is_game_over():
         return 0.0, set()
     player_color = game.color(ply)
     opponent_color = "black" if player_color == "white" else "white"
-    probs = maia(
-        after, self_elo=game.elo(opponent_color), oppo_elo=game.elo(player_color)
-    )
+    probs = maia.probabilities(after, game.elo(opponent_color), game.elo(player_color))
 
     odds, mass, dropping = 0.0, 0.0, set()
-    for uci, prob in sorted(probs.items(), key=lambda item: -item[1]):
+    for san, prob in probs.items():
         if mass >= TOP_MASS:
             break
         mass += prob
-        move = next(m for m in after.legal_moves if m.uci() == uci)
-        if engine.judge(after, move, MULTIPV).drop >= TRAP_DROP:
+        if engine.judge(after, san).drop >= TRAP_DROP:
             odds += prob
-            dropping.add(uci)
+            dropping.add(san)
     return odds, dropping

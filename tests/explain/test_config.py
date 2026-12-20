@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from hindsight.analysis.engine import EngineSettings
 from hindsight.explain.config import Config, ConfigError
 
 
@@ -132,3 +133,12 @@ def test_unreadable_file(tmp_path: Path) -> None:
 def test_committed_config_loads() -> None:
     path = Path(__file__).resolve().parents[2] / "config/explain.json"
     assert Config.load(str(path)).player == "palastiandras"
+
+
+def test_engine_settings_default() -> None:
+    assert Config().engine_settings() == EngineSettings()
+
+
+def test_engine_settings_follow_the_config() -> None:
+    settings = Config(depth=9, engine_cache="x.json").engine_settings()
+    assert (settings.depth, settings.cache) == (9, Path("x.json"))

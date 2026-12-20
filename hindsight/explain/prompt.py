@@ -4,10 +4,10 @@ import asyncio
 
 import chess
 
+from hindsight.analysis.engine import Engine, Line, score_text
+from hindsight.analysis.game import Game
 from hindsight.explain.config import Config
-from hindsight.explain.engine import Engine, Line, score_text
 from hindsight.explain.facts import Facts, facts
-from hindsight.explain.game import Game
 from hindsight.explain.loop import Prompter
 
 VOICE = """Voice:
@@ -126,7 +126,7 @@ def engine_lines(engine: Engine, board: chess.Board, config: Config) -> list[str
 
 
 def header(game: Game, ply: int, reply: str | None) -> str:
-    board = game.board(ply)
+    board = game.at(ply)
     san = game.played(ply)
     label = game.move_label(ply)
     color = game.color(ply).title()
@@ -153,7 +153,7 @@ def header(game: Game, ply: int, reply: str | None) -> str:
     )
 
     if reply is not None:
-        after = game.play(ply, [san])
+        after = game.at(ply, [san])
         rows.append(
             f"Link example: the reply {reply} to the move is [{numbered(after, reply)}](move:{san},{reply})."
         )
@@ -162,16 +162,15 @@ def header(game: Game, ply: int, reply: str | None) -> str:
 
 def task_text(game: Game, engine: Engine, ply: int, config: Config) -> str:
     """Header, facts and Stockfish's lines at the position, the move's drop, and the replies to it."""
-    board = game.board(ply)
+    board = game.at(ply)
     san = game.played(ply)
     label = game.move_label(ply)
     color = game.color(ply).title()
     other = "Black" if color == "White" else "White"
     n = config.top_lines
 
-    # The same MultiPV width as the shown lines, so the top choice is the first shown line.
-    judgement = engine.judge(board, board.parse_san(san), n)
-    after = game.play(ply, [san])
+    judgement = engine.judge(board, san)
+    after = game.at(ply, [san])
     replies = [] if after.is_game_over() else engine.lines(after, n)
     reply = replies[0].san[0] if replies else None
     rows = [

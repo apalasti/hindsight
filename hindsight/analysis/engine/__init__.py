@@ -13,12 +13,21 @@ from typing import Self
 import chess
 import chess.engine
 
-from hindsight.explain.config import Config
+from hindsight.analysis.game import San
 
 CLAMP = 1000
 MATE_CP = 2000
+JUDGE_LINES = 3
 
-log = logging.getLogger("hindsight.explain")
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class EngineSettings:
+    stockfish: str = "stockfish"
+    depth: int = 18
+    threads: int = 2
+    cache: Path = Path("data/explain/engine-cache.json")
 
 
 @dataclass(frozen=True)
@@ -28,14 +37,14 @@ class Line:
     cp: int | None
     mate: int | None
     uci: list[str]
-    san: list[str]
+    san: list[San]
 
 
 @dataclass(frozen=True)
 class Judgement:
     """Verdict on a played move against the engine's best."""
 
-    best: str
+    best: San
     drop: float
 
 
@@ -81,19 +90,13 @@ def _read_cache(path: Path) -> dict:
 class Engine:
     """Thread-safe Stockfish with a disk cache keyed by FEN, depth and multipv."""
 
-    def __init__(self, path: str, depth: int, threads: int, cache_path: str) -> None:
-        self.path = path
-        self.depth = depth
-        self.threads = threads
-        self.cache_path = Path(cache_path)
+    def __init__(self, settings: EngineSettings = EngineSettings()) -> None:
+        self.settings = settings
+        self.depth = settings.depth
         self._lock = threading.Lock()
         self._engine: chess.engine.SimpleEngine | None = None
-        self._cache: dict = _read_cache(self.cache_path)
-        self._dirty = self.cache_path.exists() and not self._cache
-
-    @classmethod
-    def from_config(cls, config: Config) -> Self:
-        return cls(config.stockfish, config.depth, config.threads, config.engine_cache)
+        self._cache: dict = _read_cache(settings.cache)
+        self._dirty = settings.cache.exists() and not self._cache
 
     def __enter__(self) -> Self:
         return self
@@ -117,11 +120,13 @@ class Engine:
     def _save(self) -> None:
         if not self._dirty:
             return
-        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        self._cache = {**_read_cache(self.cache_path), **self._cache}
-        tmp = self.cache_path.with_name(f"{self.cache_path.name}.{os.getpid()}.tmp")
+        self.settings.cache.parent.mkdir(parents=True, exist_ok=True)
+        self._cache = {**_read_cache(self.settings.cache), **self._cache}
+        tmp = self.settings.cache.with_name(
+            f"{self.settings.cache.name}.{os.getpid()}.tmp"
+        )
         tmp.write_text(json.dumps(self._cache))
-        tmp.replace(self.cache_path)
+        tmp.replace(self.settings.cache)
         self._dirty = False
 
     def _analyse(
@@ -134,8 +139,12 @@ class Engine:
         with self._lock:
             if key not in self._cache:
                 if self._engine is None:
-                    self._engine = chess.engine.SimpleEngine.popen_uci(self.path)
-                    self._engine.configure({"Threads": self.threads, "Hash": 256})
+                    self._engine = chess.engine.SimpleEngine.popen_uci(
+                        self.settings.stockfish
+                    )
+                    self._engine.configure(
+                        {"Threads": self.settings.threads, "Hash": 256}
+                    )
                 infos = self._engine.analyse(
                     board,
                     chess.engine.Limit(depth=self.depth),
@@ -150,13 +159,11 @@ class Engine:
                 self._dirty = True
             return self._cache[key]
 
-    def lines(self, board: chess.Board, multipv: int) -> list[Line]:
+    def lines(self, board: chess.Board, n: int) -> list[Line]:
         """Top lines for the side to move."""
         if board.is_game_over():
             return []
-        raw = self._analyse(
-            f"{board.fen()}|{self.depth}|{multipv}", board, multipv, None
-        )
+        raw = self._analyse(f"{board.fen()}|{self.depth}|{n}", board, n, None)
         out = []
         for entry in raw:
             if not entry["pv"]:
@@ -164,7 +171,7 @@ class Engine:
             moves = [chess.Move.from_uci(u) for u in entry["pv"]]
             san, walk = [], board.copy()
             for move in moves:
-                san.append(walk.san(move))
+                san.append(San(walk.san(move)))
                 walk.push(move)
             out.append(Line(entry["cp"], entry["mate"], entry["pv"], san))
         return out
@@ -177,11 +184,12 @@ class Engine:
         raw = self._analyse(key, board, 2, [top, move])
         return {entry["pv"][0]: entry for entry in raw if entry["pv"]}
 
-    def judge(self, board: chess.Board, move: chess.Move, multipv: int) -> Judgement:
-        """Compare a move with Stockfish's top choice in a MultiPV search of that width."""
-        if move not in board.legal_moves:
-            raise ValueError(f"{move.uci()} is not legal in {board.fen()}")
-        lines = self.lines(board, multipv)
+    def judge(self, board: chess.Board, move: San) -> Judgement:
+        """Compare a move with Stockfish's top choice in a fixed-width MultiPV search."""
+        chosen = board.parse_san(move)
+        if not chosen or chosen not in board.legal_moves:
+            raise ValueError(f"{move} is not legal in {board.fen()}")
+        lines = self.lines(board, JUDGE_LINES)
         if not lines:
             raise ValueError(f"no engine line in {board.fen()}")
 
@@ -189,15 +197,19 @@ class Engine:
         sign = 1 if board.turn == chess.WHITE else -1
         best = {"cp": top.cp, "mate": top.mate}
         played = next(
-            ({"cp": ln.cp, "mate": ln.mate} for ln in lines if ln.uci[0] == move.uci()),
+            (
+                {"cp": ln.cp, "mate": ln.mate}
+                for ln in lines
+                if ln.uci[0] == chosen.uci()
+            ),
             None,
         )
         if played is None:
-            pair = self._pair(board, chess.Move.from_uci(top.uci[0]), move)
-            played = pair.get(move.uci())
+            pair = self._pair(board, chess.Move.from_uci(top.uci[0]), chosen)
+            played = pair.get(chosen.uci())
             if played is None:
                 walk = board.copy()
-                walk.push(move)
+                walk.push(chosen)
                 played = self._after(walk)
             paired_top = pair.get(top.uci[0])
             if paired_top and sign * _capped_cp(
@@ -209,7 +221,7 @@ class Engine:
         drop = max(0.0, win_chance(max(best_cp, played_cp)) - win_chance(played_cp))
 
         return Judgement(
-            best=board.san(chess.Move.from_uci(top.uci[0])),
+            best=San(board.san(chess.Move.from_uci(top.uci[0]))),
             drop=round(drop, 1),
         )
 

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
+from hindsight.analysis.game import Game
 from hindsight.api.review import (
     check_explanation,
     explanations_folder,
@@ -10,7 +11,6 @@ from hindsight.api.review import (
 )
 from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation
-from hindsight.explain.game import Game
 from hindsight.explain.run import Outcome, SetupError, write_explanation
 
 __all__ = [

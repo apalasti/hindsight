@@ -11,10 +11,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from hindsight.analysis.engine import Engine
+from hindsight.analysis.game import Game
+from hindsight.analysis.maia import Maia
 from hindsight.explain.config import DEFAULT_PATH, Config
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
-from hindsight.maia import Maia
 from hindsight.moments import pick_moments
 
 SAMPLE = "186802833334"
@@ -36,7 +36,7 @@ def main(game_id: str) -> int:
         shutil.copy(SOURCE, pgn)
     game = Game.from_pgn(str(pgn), config.player)
 
-    with Engine.from_config(config) as engine:
+    with Engine(config.engine_settings()) as engine:
         moments = pick_moments(game, engine, Maia())
 
     explanations = folder / "explanations"
@@ -45,7 +45,7 @@ def main(game_id: str) -> int:
     for moment in moments:
         ply = moment["ply"]
         dots = "." if game.color(ply) == "white" else "..."
-        text = f"{game.board(ply).fullmove_number}{dots}"
+        text = f"{game.at(ply).fullmove_number}{dots}"
         run = subprocess.run(
             [
                 sys.executable,

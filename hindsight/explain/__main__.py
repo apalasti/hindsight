@@ -7,8 +7,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from hindsight.analysis.game import Game
 from hindsight.explain.config import DEFAULT_PATH, Config, ConfigError
-from hindsight.explain.game import Game
 from hindsight.explain.run import SetupError, explain_move, write_explanation
 
 log = logging.getLogger("hindsight.explain")

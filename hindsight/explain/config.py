@@ -8,6 +8,8 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Self
 
+from hindsight.analysis.engine import EngineSettings
+
 ENV_PREFIX = "HINDSIGHT_EXPLAIN_"
 DEFAULT_PATH = "config/explain.json"
 POSITIVE = ("attempts", "tool_calls_limit", "depth", "top_lines", "line_plies")
@@ -38,6 +40,11 @@ class Config:
     audience: str = "a club player, about 1500 rapid"
     trace_dir: str = "data/explain/traces"
     engine_cache: str = "data/explain/engine-cache.json"
+
+    def engine_settings(self) -> EngineSettings:
+        return EngineSettings(
+            self.stockfish, self.depth, self.threads, Path(self.engine_cache)
+        )
 
     @classmethod
     def load(cls, path: str | None, default: str | None = None) -> Self:

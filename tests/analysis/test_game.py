@@ -4,7 +4,7 @@ from pathlib import Path
 import chess
 import pytest
 
-from hindsight.explain.game import Game, IllegalPathError
+from hindsight.analysis.game import Game, IllegalPathError, San
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 PLAYER = "palastiandras"
@@ -46,7 +46,7 @@ def test_id_from_site_or_hash(tmp_path: Path, site: str, expected: str | None) -
 
 
 def test_board_played_color_mover(game: Game) -> None:
-    assert game.board(0) == chess.Board()
+    assert game.at(0) == chess.Board()
     assert game.played(13) == "b5"
     assert game.move_label(13) == "7...b5"
     assert game.move_label(14) == "8.Bb3"
@@ -54,9 +54,9 @@ def test_board_played_color_mover(game: Game) -> None:
     assert game.color(12) == "white"
     assert game.mover(13) == "player"
     assert game.mover(12) == "opponent"
-    board = game.board(13)
+    board = game.at(13)
     board.push_san("a6")
-    assert game.board(13).piece_at(chess.A6) is None
+    assert game.at(13).piece_at(chess.A6) is None
 
 
 def test_mover_needs_known_player(game: Game) -> None:
@@ -72,20 +72,35 @@ def test_clocks(game: Game) -> None:
     assert game.clocks(13) == pytest.approx(908.0)
 
 
-def test_play(game: Game) -> None:
-    board = game.play(13, ["b5", "Bb3"])
-    assert board == game.board(15)
+def test_at_path(game: Game) -> None:
+    board = game.at(13, [San("b5"), San("Bb3")])
+    assert board == game.at(15)
 
 
-def test_play_illegal(game: Game) -> None:
+def test_at_carries_the_move_stack(game: Game) -> None:
+    assert game.at(15).move_stack == game.moves[:15]
+    assert game.at(13, [San("b5"), San("Bb3")]).move_stack == game.at(15).move_stack
+
+
+def test_at_end_is_the_final_position(game: Game) -> None:
+    assert game.at(len(game.moves)).move_stack == game.moves
+
+
+@pytest.mark.parametrize("ply", [-1, 72])
+def test_at_outside_the_game(game: Game, ply: int) -> None:
+    with pytest.raises(IndexError, match="outside the game"):
+        game.at(ply)
+
+
+def test_at_path_illegal(game: Game) -> None:
     with pytest.raises(IllegalPathError, match=r"move 2 of the path, Qxh7"):
-        game.play(13, ["b5", "Qxh7"])
+        game.at(13, [San("b5"), San("Qxh7")])
 
 
-def test_play_null_move(game: Game) -> None:
+def test_at_path_null_move(game: Game) -> None:
     for null in ("--", "Z0", "0000"):
         with pytest.raises(IllegalPathError, match=r"move 2 of the path"):
-            game.play(13, ["b5", null, "Bb3"])
+            game.at(13, [San("b5"), San(null), San("Bb3")])
 
 
 def test_ply_of(game: Game) -> None:

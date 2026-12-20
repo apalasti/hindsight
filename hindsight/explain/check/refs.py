@@ -1,5 +1,7 @@
 """The refs check: links."""
 
+from hindsight.analysis.engine import Engine
+from hindsight.analysis.game import Game
 from hindsight.explain.check.walk import (
     LINK,
     SQUARE,
@@ -11,8 +13,6 @@ from hindsight.explain.check.walk import (
 )
 from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
 
 
 def errors(
@@ -52,7 +52,7 @@ def links(x: Explanation, game: Game) -> list[str]:
 def path_error(target: str, ply: int, game: Game) -> str:
     """Why a move path is illegal from the explanation's position."""
     path = target.split(",")
-    board = game.board(ply)
+    board = game.at(ply)
     for j, san in enumerate(path):
         try:
             move = parse(board, san)

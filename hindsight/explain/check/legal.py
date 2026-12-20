@@ -1,10 +1,10 @@
 """The legal check."""
 
+from hindsight.analysis.engine import Engine
+from hindsight.analysis.game import Game
 from hindsight.explain.check.walk import capture_ok, lines, parse, sans
 from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
 
 
 def errors(
@@ -12,7 +12,7 @@ def errors(
 ) -> list[str]:
     """Errors in the legal category."""
     out = []
-    start = game.board(explanation.ply)
+    start = game.at(explanation.ply)
     for s, b in lines(explanation):
         board = start.copy()
         path = sans(b)

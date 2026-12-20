@@ -2,10 +2,10 @@
 
 from collections.abc import Callable
 
+from hindsight.analysis.engine import Engine
+from hindsight.analysis.game import Game, IllegalPathError, San
 from hindsight.explain import prompt
 from hindsight.explain.config import Config
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game, IllegalPathError
 
 
 def make_engine_line(
@@ -21,7 +21,7 @@ def make_engine_line(
                 e.g. ["b5", "Bb3"]; [] means the position itself.
         """
         try:
-            board = game.play(ply, path)
+            board = game.at(ply, [San(s) for s in path])
         except IllegalPathError as e:
             return f"error: {e}"
         where = " ".join(path) if path else "the explanation's position"

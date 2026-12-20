@@ -7,8 +7,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
 
+from hindsight.analysis.game import Color, Game
 from hindsight.explain.contract import Explanation
-from hindsight.explain.game import Color, Game
 
 Result = Literal["1-0", "0-1", "1/2-1/2", "*"]
 Kind = Literal["miss", "blunder", "mistake", "tricky"]

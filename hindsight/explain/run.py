@@ -17,12 +17,12 @@ from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.usage import UsageLimits
 
+from hindsight.analysis.engine import Engine
+from hindsight.analysis.game import Game
 from hindsight.explain import loop
 from hindsight.explain.check import ExplainChecker
 from hindsight.explain.config import Config
 from hindsight.explain.contract import Explanation
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
 from hindsight.explain.parse import ExplainParser
 from hindsight.explain.prompt import ExplainPrompter
 from hindsight.explain.tools import tools
@@ -61,8 +61,8 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
     if not key:
         raise SetupError("OLLAMA_API_KEY is not set")
     try:
-        engine = Engine.from_config(config)
-        engine.lines(game.board(ply), 1)
+        engine = Engine(config.engine_settings())
+        engine.lines(game.at(ply), 1)
     except (OSError, ValueError, chess.engine.EngineError) as e:
         raise SetupError(f"cannot start stockfish {config.stockfish!r}: {e}") from e
 

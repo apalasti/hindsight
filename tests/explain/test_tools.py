@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from hindsight.analysis.engine import Engine, EngineSettings
+from hindsight.analysis.game import Game
 from hindsight.explain.config import Config
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
 from hindsight.explain.tools import tools
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
@@ -23,7 +23,7 @@ def game() -> Game:
 
 
 def test_names_and_signatures(game: Game, tmp_path: Path) -> None:
-    with Engine("stockfish", 8, 1, str(tmp_path / "c.json")) as engine:
+    with Engine(EngineSettings("stockfish", 8, 1, tmp_path / "c.json")) as engine:
         found = tools(game, engine, PLY, CONFIG)
     assert [t.__name__ for t in found] == ["engine_line", "board_facts"]
     for t in found:
@@ -32,7 +32,7 @@ def test_names_and_signatures(game: Game, tmp_path: Path) -> None:
 
 
 def test_board_facts(game: Game, tmp_path: Path) -> None:
-    with Engine("stockfish", 8, 1, str(tmp_path / "c.json")) as engine:
+    with Engine(EngineSettings("stockfish", 8, 1, tmp_path / "c.json")) as engine:
         board_facts = tools(game, engine, PLY, CONFIG)[1]
         text = board_facts(["b5"])
         start = board_facts([])
@@ -47,7 +47,7 @@ def test_board_facts(game: Game, tmp_path: Path) -> None:
 
 @pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
 def test_engine_line(game: Game, tmp_path: Path) -> None:
-    with Engine(STOCKFISH, 8, 1, str(tmp_path / "c.json")) as engine:
+    with Engine(EngineSettings(STOCKFISH, 8, 1, tmp_path / "c.json")) as engine:
         engine_line = tools(game, engine, PLY, CONFIG)[0]
         text = engine_line(["b5", "Bb3"])
         bad = engine_line(["e4"])

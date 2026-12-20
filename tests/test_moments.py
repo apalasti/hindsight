@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from hindsight.explain.engine import Engine
-from hindsight.explain.game import Game
-from hindsight.maia import MODEL, Maia
+from hindsight.analysis.engine import Engine, EngineSettings
+from hindsight.analysis.game import Game
+from hindsight.analysis.maia import MODEL, Maia
 from hindsight.moments import pick_moments
 
 pytestmark = pytest.mark.skipif(
@@ -20,10 +20,12 @@ def test_picks_the_six_moments_of_the_sample_game(tmp_path: Path) -> None:
     game = Game.from_pgn(str(FIXTURE), player="palastiandras")
     # Plies 67 and 68 sit on the 15 and 10 point lines; only one thread gives the same drops every run.
     with Engine(
-        shutil.which("stockfish"),
-        depth=14,
-        threads=1,
-        cache_path=str(tmp_path / "cache.json"),
+        EngineSettings(
+            shutil.which("stockfish"),
+            depth=14,
+            threads=1,
+            cache=tmp_path / "cache.json",
+        )
     ) as engine:
         moments = pick_moments(game, engine, Maia())
 

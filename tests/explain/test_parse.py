@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from hindsight.analysis.game import Game
 from hindsight.explain.config import Config
-from hindsight.explain.game import Game
 from hindsight.explain.loop import ParseError
 from hindsight.explain.parse import ExplainParser
 

@@ -2,9 +2,9 @@
 
 from collections.abc import Callable
 
+from hindsight.analysis.game import Game, IllegalPathError, San
 from hindsight.explain import prompt
 from hindsight.explain.facts import facts
-from hindsight.explain.game import Game, IllegalPathError
 
 
 def make_board_facts(game: Game, ply: int) -> Callable[[list[str]], str]:
@@ -18,7 +18,7 @@ def make_board_facts(game: Game, ply: int) -> Callable[[list[str]], str]:
                 e.g. ["b5", "Bb3"]; [] means the position itself.
         """
         try:
-            board = game.play(ply, path)
+            board = game.at(ply, [San(s) for s in path])
         except IllegalPathError as e:
             return f"error: {e}"
         where = " ".join(path) if path else "the explanation's position"
