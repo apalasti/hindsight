@@ -83,7 +83,7 @@ def test_422_at_the_first_ply_past_the_game(make_explain_client: Make) -> None:
     assert client.post(url, json={"ply": count - 1}).status_code != 422
 
 
-def test_502_when_no_attempt_passes_and_nothing_is_written(
+def test_502_when_no_attempt_parses_and_nothing_is_written(
     make_explain_client: Make, games: Path
 ) -> None:
     folder = games / "186802833334" / "explanations"

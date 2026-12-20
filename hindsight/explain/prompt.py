@@ -1,15 +1,11 @@
-"""The system prompt, the task text and the fix message for the model."""
-
-import asyncio
+"""The instructions, the task text and the retry message for the model."""
 
 import chess
 
 from hindsight.analysis.engine import Engine, Line, score_text
 from hindsight.analysis.game import Game
 from hindsight.config import Config
-from hindsight.explain.check.engine import TOL
 from hindsight.explain.facts import Facts, facts
-from hindsight.explain.loop import Prompter
 
 TOP_LINES = 3
 LINE_PLIES = 10
@@ -26,9 +22,8 @@ Block = {{"type": "text", "text": Md}} | {{"type": "line", "id": unique id, "lab
 Section ids are unique, and line ids are unique across the whole answer. "note" is optional.
 A line starts from the explanation's position: its first move is made there (the move explained or another move for the side to move). Write each SAN exactly: "x" only on captures, "+" only on check, "#" only on mate.
 {{"san": SAN, "weak": true}} marks a move you know is bad.
-Stockfish checks every line move, for both sides, except a move marked weak and the moves at the start of a line that follow the game. A checked move that gives away too many win points (the limit is in the task) is an error.
 
-Md is text that may hold links. Code checks every link:
+Md is text that may hold links:
 - [label](move:SAN,SAN,...) is a path of moves from the explanation's position (BEFORE the move explained); the last SAN is the move meant. Example: [8.Bxg5](move:g5,Bxg5) is the reply Bxg5 after ...g5.
 - [label](move:@game:PLY) is a move of the game; PLY is a number (0 = White's first move).
 - [label](sq:e4) is a square; the label may be a phrase ("the c4 bishop").
@@ -198,40 +193,23 @@ def task_text(game: Game, engine: Engine, ply: int, config: Config) -> str:
     rows += [
         "",
         "For any other position (after the move, after another move, along a line), call board_facts and engine_line with the path to it.",
-        f"A checked line move that gives away more than {TOL:g} win points is an error. Use at most {config.explain.max_tool_calls} tool calls.",
+        f"Use at most {config.explain.max_tool_calls} tool calls.",
         "Write the JSON.",
     ]
     return "\n".join(rows)
 
 
-class ExplainPrompter(Prompter):
-    """Prompts for explaining the move at one ply of a game."""
+def instructions() -> str:
+    """Voice, output format and tools."""
+    voice = VOICE.format(audience=AUDIENCE)
+    form = FORMAT.format(top_lines=TOP_LINES)
+    return f"You write a chess explanation of one move of a game, as JSON.\n\n{voice}\n\n{form}"
 
-    def __init__(self, game: Game, engine: Engine, ply: int, config: Config) -> None:
-        self.game = game
-        self.engine = engine
-        self.ply = ply
-        self.config = config
 
-    async def system(self) -> str:
-        """Voice, output format and tools."""
-        voice = VOICE.format(audience=AUDIENCE)
-        form = FORMAT.format(top_lines=TOP_LINES)
-        return f"You write a chess explanation of one move of a game, as JSON.\n\n{voice}\n\n{form}"
-
-    async def task(self) -> str:
-        """Header, facts and Stockfish's lines at the position, the move's drop, and the replies to it."""
-        return await asyncio.to_thread(
-            task_text, self.game, self.engine, self.ply, self.config
-        )
-
-    async def fix(self, errors: list[str]) -> str:
-        """Message that sends every check error back to the model."""
-        return (
-            "Code checks found these problems in your answer:\n- "
-            + "\n- ".join(errors)
-            + "\n\n"
-            "Use engine_line and board_facts to check the positions the errors are about. "
-            "Fix every problem: correct a false fact, or rewrite the clause so it no longer states it. "
-            "Then return the whole corrected JSON object, and nothing else."
-        )
+def retry_message(errors: list[str]) -> str:
+    """Message that sends every parse error back to the model."""
+    return (
+        "Your answer does not parse:\n- "
+        + "\n- ".join(errors)
+        + "\n\nReturn the whole corrected JSON object, and nothing else."
+    )

@@ -1,10 +1,21 @@
-"""The chat model: its settings and how to build it."""
+"""LLM plumbing: the chat model, and the loop of model requests and tool calls."""
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
+from pydantic_ai import Agent
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    SystemPromptPart,
+    ToolCallPart,
+)
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.ollama import OllamaProvider
+from pydantic_ai.usage import RunUsage, UsageLimits
 
 
 @dataclass(frozen=True)
@@ -27,3 +38,50 @@ def make_model(settings: LlmSettings, key: str) -> Model:
             timeout=settings.timeout,
         ),
     )
+
+
+async def loop(
+    model: Model,
+    messages: Sequence[ModelMessage],
+    tools: Sequence[Callable[..., Any]],
+    *,
+    max_tool_calls: int = 24,
+) -> list[ModelMessage]:
+    """Model requests and tool calls until the model answers in text; the input history plus the new messages.
+
+    Raises on model errors and on the tool-call limit.
+    """
+    agent = Agent(model, tools=list(tools), output_type=str)
+    result = await agent.run(
+        None,
+        message_history=list(messages),
+        usage_limits=UsageLimits(tool_calls_limit=max_tool_calls, request_limit=None),
+    )
+    return [*messages, *result.new_messages()]
+
+
+def system(text: str) -> ModelMessage:
+    return ModelRequest(parts=[SystemPromptPart(text)])
+
+
+def user(text: str) -> ModelMessage:
+    return ModelRequest.user_text_prompt(text)
+
+
+def text(messages: Sequence[ModelMessage]) -> str:
+    """The text of the last response."""
+    for message in reversed(messages):
+        if isinstance(message, ModelResponse):
+            return message.text or ""
+    raise ValueError("no model response in the messages")
+
+
+def usage(messages: Sequence[ModelMessage]) -> RunUsage:
+    """Requests, tool calls and tokens summed from the responses."""
+    total = RunUsage()
+    for message in messages:
+        if isinstance(message, ModelResponse):
+            total.incr(message.usage)
+            total.requests += 1
+            total.tool_calls += sum(isinstance(p, ToolCallPart) for p in message.parts)
+    return total

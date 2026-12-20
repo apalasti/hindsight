@@ -1,4 +1,4 @@
-"""Explain one chess move with a model, tools and a code check."""
+"""Explain one chess move with a model and tools."""
 
 from dataclasses import dataclass
 from pathlib import Path

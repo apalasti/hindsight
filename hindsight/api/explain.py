@@ -29,10 +29,10 @@ class NotAGameMoveError(Exception):
 
 
 class ExplainFailedError(Exception):
-    """No attempt passed the check."""
+    """No attempt gave a parsable explanation."""
 
     def __init__(self, errors: list[str]) -> None:
-        super().__init__("no attempt passed the check")
+        super().__init__("no attempt gave a parsable explanation")
         self.errors = errors
 
 

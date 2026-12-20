@@ -8,7 +8,15 @@ from pydantic import ValidationError
 from hindsight.analysis.game import Game
 from hindsight.config import Config
 from hindsight.explain.contract import By, Draft, Explanation
-from hindsight.explain.loop import ParseError, Parser
+
+
+class ParseError(Exception):
+    """The output does not make an explanation; errors go back to the model."""
+
+    def __init__(self, errors: list[str]) -> None:
+        super().__init__("; ".join(errors))
+        self.errors = errors
+
 
 FENCE = re.compile(r"^```(?:json)?\s*\n?(.*?)\n?```$", re.DOTALL)
 
@@ -40,41 +48,30 @@ def messages(error: ValidationError) -> list[str]:
     return out
 
 
-class ExplainParser(Parser):
-    """Parses an explanation of the move at one ply of a game."""
+def parse(text: str, game: Game, ply: int, config: Config) -> Explanation:
+    """Validate the model's sections, then add the fields code fixes."""
+    text = text.strip()
+    m = FENCE.match(text)
+    try:
+        data = json.loads(m.group(1) if m else text)
+    except (ValueError, RecursionError) as e:
+        raise ParseError(
+            [
+                f"the answer is not valid JSON ({e}); answer with exactly one JSON object and nothing else"
+            ]
+        ) from e
+    try:
+        draft = Draft.model_validate(data)
+    except ValidationError as e:
+        raise ParseError(messages(e)) from e
 
-    def __init__(self, game: Game, ply: int, config: Config) -> None:
-        self.game = game
-        self.ply = ply
-        self.config = config
-
-    async def parse(self, output: str) -> Explanation:
-        """Validate the model's sections, then add the fields code fixes."""
-        text = output.strip()
-        m = FENCE.match(text)
-        try:
-            data = json.loads(m.group(1) if m else text)
-        except (ValueError, RecursionError) as e:
-            raise ParseError(
-                [
-                    f"the answer is not valid JSON ({e}); answer with exactly one JSON object and nothing else"
-                ]
-            ) from e
-        try:
-            draft = Draft.model_validate(data)
-        except ValidationError as e:
-            raise ParseError(messages(e)) from e
-
-        game, ply, config = self.game, self.ply, self.config
-        san = game.played(ply)
-        return Explanation(
-            id=f"{game.id}:{ply}:{san}",
-            game=game.id,
-            ply=ply,
-            move=san,
-            side=game.mover(ply),
-            sections=draft.sections,
-            by=By(
-                model=config.llm.model, engine="stockfish", depth=config.engine.depth
-            ),
-        )
+    san = game.played(ply)
+    return Explanation(
+        id=f"{game.id}:{ply}:{san}",
+        game=game.id,
+        ply=ply,
+        move=san,
+        side=game.mover(ply),
+        sections=draft.sections,
+        by=By(model=config.llm.model, engine="stockfish", depth=config.engine.depth),
+    )

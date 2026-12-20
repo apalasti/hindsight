@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--out",
-        help="write the Explanation to this file, only when the run passes (else print it)",
+        help="write the Explanation to this file, only when an attempt parses (else print it)",
     )
     args = parser.parse_args(argv)
 
@@ -60,15 +60,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if outcome.explanation is None:
         log.warning(
-            "no attempt passes the check; %s (trace: %s); best attempt has %d errors:",
+            "no attempt parses; %s (trace: %s); errors:",
             "nothing written" if args.out else "nothing printed",
             outcome.trace,
-            len(outcome.errors),
         )
         for error in outcome.errors:
             log.warning("  %s", error)
         return 1
-    log.info("best attempt passes the check")
+    log.info("the explanation parses")
     if args.out:
         write_explanation(Path(args.out), outcome.explanation)
         log.info("wrote %s", args.out)

@@ -1,4 +1,3 @@
-import asyncio
 import shutil
 from pathlib import Path
 
@@ -7,7 +6,6 @@ import pytest
 from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.game import Game, San
 from hindsight.explain import prompt
-from hindsight.explain.check.engine import TOL
 from hindsight.explain.facts import facts
 from tests.configs import make_config
 
@@ -33,7 +31,7 @@ def engine(tmp_path: Path):
 
 
 def test_system_teaches_the_output_shape() -> None:
-    text = asyncio.run(prompt.ExplainPrompter(None, None, 0, CONFIG).system())
+    text = prompt.instructions()
     assert '{"sections": [Section, ...]}' in text
     assert "top 3 lines" in text
     assert "claims" not in text.lower()
@@ -47,6 +45,8 @@ def test_system_teaches_the_output_shape() -> None:
     assert "[label](sq:e4)" in text
     assert "never a bare" not in text
     assert "tolerance" not in text
+    assert "Stockfish checks" not in text
+    assert "Code checks" not in text
 
 
 def test_render_facts(game: Game) -> None:
@@ -58,20 +58,17 @@ def test_render_facts(game: Game) -> None:
     assert "back-rank" not in text
 
 
-def test_fix_sends_every_error() -> None:
-    text = asyncio.run(
-        prompt.ExplainPrompter(None, None, 0, CONFIG).fix(
-            [f"schema: e{i}" for i in range(30)]
-        )
-    )
+def test_retry_message_lists_every_error() -> None:
+    text = prompt.retry_message([f"schema: e{i}" for i in range(30)])
     assert "e29" in text
     assert "more" not in text
-    assert "return the whole corrected JSON object" in text
+    assert "check" not in text
+    assert "Return the whole corrected JSON object" in text
 
 
 @needs_stockfish
 def test_task_for_player_move(game: Game, engine: Engine) -> None:
-    text = asyncio.run(prompt.ExplainPrompter(game, engine, 13, CONFIG).task())
+    text = prompt.task_text(game, engine, 13, CONFIG)
     assert "You (the Player) had Black" in text
     assert "7...b5" in text
     assert game.at(13).fen() in text
@@ -87,7 +84,7 @@ def test_task_for_player_move(game: Game, engine: Engine) -> None:
     assert "inaccuracy" not in text
     assert f"Stockfish's top {prompt.TOP_LINES} lines here (depth 8" in text
     assert f"Stockfish's top {prompt.TOP_LINES} replies for White after 7...b5" in text
-    assert f"gives away more than {TOL:g} win points is an error" in text
+    assert "win points is an error" not in text
     assert "tolerance" not in text
 
     best = engine.judge(game.at(13), San("b5"))
@@ -101,7 +98,7 @@ def test_task_for_player_move(game: Game, engine: Engine) -> None:
 
 @needs_stockfish
 def test_task_for_opponent_move(game: Game, engine: Engine) -> None:
-    text = asyncio.run(prompt.ExplainPrompter(game, engine, 14, CONFIG).task())
+    text = prompt.task_text(game, engine, 14, CONFIG)
     assert "played by White (the opponent)" in text
     assert f"Stockfish's top {prompt.TOP_LINES} replies for Black after 8.Bb3" in text
 
@@ -112,7 +109,7 @@ def test_line_count_follows_the_constants(
 ) -> None:
     monkeypatch.setattr(prompt, "TOP_LINES", 2)
     monkeypatch.setattr(prompt, "LINE_PLIES", 3)
-    text = asyncio.run(prompt.ExplainPrompter(game, engine, 13, CONFIG).task())
+    text = prompt.task_text(game, engine, 13, CONFIG)
     assert "Stockfish's top 2 lines here" in text
     rows = [r for r in text.splitlines() if r.startswith(("  -", "  +"))]
     assert len(rows) == 4

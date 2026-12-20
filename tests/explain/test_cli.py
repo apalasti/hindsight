@@ -1,10 +1,18 @@
 import json
 import logging
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    UserPromptPart,
+)
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 import hindsight.explain.__main__ as cli
@@ -103,40 +111,69 @@ def test_bad_config_exits_2(
     assert "unknown keys colour" in caplog.text
 
 
-def scripted_model(output: dict) -> FunctionModel:
-    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        assert {t.name for t in info.function_tools} == {"engine_line", "board_facts"}
-        if len(messages) == 1:
-            return ModelResponse(parts=[ToolCallPart("board_facts", {"path": ["b5"]})])
-        return ModelResponse(parts=[TextPart(json.dumps(output))])
+Reply = Callable[[list[ModelMessage], AgentInfo], ModelResponse]
 
-    return FunctionModel(reply, model_name="scripted")
+
+def user_texts(messages: list[ModelMessage]) -> list[str]:
+    return [
+        p.content
+        for m in messages
+        if isinstance(m, ModelRequest)
+        for p in m.parts
+        if isinstance(p, UserPromptPart) and isinstance(p.content, str)
+    ]
+
+
+def script(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    assert {t.name for t in info.function_tools} == {"engine_line", "board_facts"}
+    k = sum(isinstance(m, ModelResponse) for m in messages)
+    if k == 0:
+        return ModelResponse(
+            parts=[
+                ToolCallPart("board_facts", {"path": ["b5"]}),
+                ToolCallPart("engine_line", {"path": []}),
+            ]
+        )
+    if k == 1:
+        return ModelResponse(parts=[TextPart("Here it is: {sect")])
+    retry = user_texts(messages)[-1]
+    assert "the answer is not valid JSON" in retry
+    assert "check" not in retry
+    return ModelResponse(parts=[TextPart(json.dumps(OUTPUT))])
+
+
+def not_json(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    return ModelResponse(parts=[TextPart("not json")])
 
 
 def run_cli(
-    output: dict,
+    reply: Reply,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     seen: dict,
     *extra: str,
+    attempts: str = "2",
 ) -> int:
     def make_model(config, key):
         seen["key"] = key
-        return scripted_model(output)
+        return FunctionModel(reply, model_name="scripted")
 
     monkeypatch.setattr(run, "make_model", make_model)
     monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
     monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
     monkeypatch.setenv("HINDSIGHT_ENGINE_DEPTH", "8")
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_ATTEMPTS", "1")
+    monkeypatch.setenv("HINDSIGHT_EXPLAIN_ATTEMPTS", attempts)
     monkeypatch.setenv("HINDSIGHT_ENGINE_STOCKFISH", STOCKFISH or "stockfish")
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_TRACE_DIR", str(tmp_path / "traces"))
     monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", str(tmp_path / "cache.json"))
     return cli.main([str(PGN), "7", *extra])
 
 
-@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
-def test_main_end_to_end(
+needs_stockfish = pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
+
+
+@needs_stockfish
+def test_unparsable_answer_then_good_one(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture,
@@ -144,7 +181,7 @@ def test_main_end_to_end(
 ) -> None:
     seen = {}
     caplog.set_level(logging.INFO)
-    code = run_cli(OUTPUT, tmp_path, monkeypatch, seen)
+    code = run_cli(script, tmp_path, monkeypatch, seen)
 
     out, logs = capsys.readouterr().out, caplog.text
     assert code == 0
@@ -155,46 +192,40 @@ def test_main_end_to_end(
         "b5",
     )
     assert list(result) == ["v", "id", "game", "ply", "move", "side", "sections", "by"]
-    assert "passes the check" in logs
+    assert "the explanation parses" in logs
+    assert "passes" not in logs
     assert seen["key"] == "test-key"
-
     assert (tmp_path / "cache.json").exists()
-    files = list((tmp_path / "traces" / "186802833334" / "13").iterdir())
-    assert len(files) == 1
-    assert str(files[0]) in logs
-
-    text = files[0].read_text()
-    names = {json.loads(line)["name"] for line in text.splitlines()}
-    assert {"explain", "attempt 1", "parse", "check"} <= names
-    assert any(n.startswith("execute_tool") for n in names)
-    assert "test-key" not in text
-    assert "parser: hindsight.explain.parse:ExplainParser" in logs
 
 
-@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
-def test_failing_explanation_is_not_printed(
+@needs_stockfish
+def test_trace_file(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    bad = json.loads(json.dumps(OUTPUT))
-    bad["sections"][0]["blocks"][0]["text"] = "[7...b5](move:b4) is bad."
-    assert run_cli(bad, tmp_path, monkeypatch, {}) == 1
-    out, logs = capsys.readouterr().out, caplog.text
-    assert out == ""
-    assert "nothing printed" in logs
-    assert "move:b4" in logs
+    caplog.set_level(logging.INFO)
+    assert run_cli(script, tmp_path, monkeypatch, {}) == 0
+
+    files = list((tmp_path / "traces" / "186802833334" / "13").iterdir())
+    assert len(files) == 1
+    assert str(files[0]) in caplog.text
+    text = files[0].read_text()
+    names = {json.loads(line)["name"] for line in text.splitlines()}
+    assert "explain" in names
+    assert any(n.startswith("chat ") for n in names)
+    assert "not valid JSON" in text
+    assert "test-key" not in text
 
 
-@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
-def test_out_writes_passing_explanation(
+@needs_stockfish
+def test_out_writes_the_explanation(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture,
 ) -> None:
     out = tmp_path / "game" / "explanations" / "13.json"
-    code = run_cli(OUTPUT, tmp_path, monkeypatch, {}, "--out", str(out))
+    code = run_cli(script, tmp_path, monkeypatch, {}, "--out", str(out))
 
     assert code == 0
     assert capsys.readouterr().out == ""
@@ -204,7 +235,7 @@ def test_out_writes_passing_explanation(
     assert [p.name for p in out.parent.iterdir()] == ["13.json"]
 
 
-@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
+@needs_stockfish
 def test_out_failing_run_keeps_old_file(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -213,16 +244,14 @@ def test_out_failing_run_keeps_old_file(
     out = tmp_path / "out" / "13.json"
     out.parent.mkdir()
     out.write_text("old")
-    bad = json.loads(json.dumps(OUTPUT))
-    bad["sections"][0]["blocks"][0]["text"] = "[7...b5](move:b4) is bad."
 
-    assert run_cli(bad, tmp_path, monkeypatch, {}, "--out", str(out)) == 1
+    assert run_cli(not_json, tmp_path, monkeypatch, {}, "--out", str(out)) == 1
     assert out.read_text() == "old"
     assert [p.name for p in out.parent.iterdir()] == ["13.json"]
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.skipif(STOCKFISH is None, reason="stockfish missing")
+@needs_stockfish
 def test_out_overwrites_old_file_on_pass(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -230,6 +259,39 @@ def test_out_overwrites_old_file_on_pass(
     out.parent.mkdir()
     out.write_text("old")
 
-    assert run_cli(OUTPUT, tmp_path, monkeypatch, {}, "--out", str(out)) == 0
+    assert run_cli(script, tmp_path, monkeypatch, {}, "--out", str(out)) == 0
     assert json.loads(out.read_text())["id"] == "186802833334:13:b5"
     assert [p.name for p in out.parent.iterdir()] == ["13.json"]
+
+
+@needs_stockfish
+def test_no_attempt_parses_exits_1(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    assert run_cli(not_json, tmp_path, monkeypatch, {}) == 1
+    out, logs = capsys.readouterr().out, caplog.text
+    assert out == ""
+    assert "no attempt parses" in logs
+    assert "nothing printed" in logs
+    assert "the answer is not valid JSON" in logs
+
+
+@needs_stockfish
+def test_tool_call_limit_ends_the_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("HINDSIGHT_EXPLAIN_MAX_TOOL_CALLS", "1")
+    seen_texts: list[str] = []
+
+    def calls_forever(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen_texts.extend(user_texts(messages))
+        return ModelResponse(parts=[ToolCallPart("board_facts", {"path": []})])
+
+    assert run_cli(calls_forever, tmp_path, monkeypatch, {}, attempts="3") == 1
+    assert "UsageLimitExceeded" in caplog.text
+    assert not any("does not parse" in t for t in seen_texts)
