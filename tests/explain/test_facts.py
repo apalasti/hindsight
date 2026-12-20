@@ -6,7 +6,6 @@ from hindsight.explain.facts import facts
 def test_start_position() -> None:
     result = facts(chess.Board())
     assert result.turn == "white"
-    assert result.material == {"white": 39, "black": 39}
     assert result.checks == result.captures == result.pinned == []
     assert len(result.pieces) == 30
     assert not result.checkmate

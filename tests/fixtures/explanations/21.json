@@ -28,8 +28,8 @@
           "label": "How White punishes it",
           "moves": [
             { "san": "Qc7" },
-            { "san": "g4", "note": "Threatens [g5](sq:g5)." },
-            { "san": "a5", "weak": true },
+            { "san": "g4" },
+            { "san": "a5" },
             { "san": "g5" }
           ]
         }

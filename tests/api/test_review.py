@@ -153,6 +153,17 @@ def test_broken_explanation_is_broken_file(
     assert_broken_explanation(client, name)
 
 
+@pytest.mark.parametrize("extra", [{"note": "x"}, {"weak": True}])
+def test_extra_field_on_a_line_move_is_broken_file(
+    client: TestClient, games: Path, extra: dict[str, object]
+) -> None:
+    data = json.loads((FIXTURES / "21.json").read_text())
+    line = data["sections"][0]["blocks"][-1]
+    line["moves"][1].update(extra)
+    write_explanation(games, "21.json", sections=data["sections"])
+    assert_broken_explanation(client, "21.json")
+
+
 def test_writer_temp_files_are_skipped(client: TestClient, games: Path) -> None:
     write_explanation(games, "21.json")
     write_explanation(games, ".21.json.k3j2h1.tmp")

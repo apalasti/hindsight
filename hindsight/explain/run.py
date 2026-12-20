@@ -87,7 +87,7 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
         )
         messages = [
             llm.system(prompt.instructions()),
-            llm.user(prompt.task_text(game, engine, ply, config)),
+            llm.user(prompt.task(game, ply)),
         ]
         try:
             explanation, errors = asyncio.run(

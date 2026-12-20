@@ -8,8 +8,6 @@ import pytest
 from hindsight.analysis.engine import (
     Engine,
     EngineSettings,
-    Line,
-    score_text,
     win_chance,
 )
 from hindsight.analysis.game import San
@@ -24,13 +22,6 @@ def test_win_chance() -> None:
     assert win_chance(-1000) == win_chance(-5000)
     assert win_chance(1000) == pytest.approx(97.55, abs=0.01)
     assert win_chance(100) + win_chance(-100) == pytest.approx(100)
-
-
-def test_score_text() -> None:
-    assert score_text(Line(35, None, [], [])) == "+0.35"
-    assert score_text(Line(-120, None, [], [])) == "-1.20"
-    assert score_text(Line(None, 3, [], [])) == "#3"
-    assert score_text(Line(None, -2, [], [])) == "-#2"
 
 
 @needs_stockfish

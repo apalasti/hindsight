@@ -9,37 +9,63 @@ class Part(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+Md = Annotated[
+    str,
+    Field(
+        description=(
+            "Markdown text. "
+            "[label](move:SAN,SAN,...) links to the move at the end of that path of SAN moves from the position before the move explained. "
+            "[label](move:@game:PLY) links to a move of the game; PLY 0 is White's first move. "
+            "[label](sq:e4) links to a square of the board."
+        )
+    ),
+]
+
+
 class TextBlock(Part):
+    """Prose for the reader."""
+
     type: Literal["text"]
-    text: str
+    text: Md
 
 
 class LineMove(Part):
-    san: str
-    note: str | None = None
-    weak: bool = False
+    san: str = Field(description="The move in SAN.")
 
 
 class LineBlock(Part):
+    """A sequence of moves that the reader can play through on the board."""
+
     type: Literal["line"]
-    id: str
-    label: str
-    moves: list[LineMove] = Field(min_length=1)
+    id: str = Field(
+        description="A name for the line, unique among the lines of the explanation."
+    )
+    label: str = Field(description="The name of the line that the reader sees.")
+    moves: list[LineMove] = Field(
+        min_length=1,
+        description="The moves in order, from the position before the move explained.",
+    )
 
 
 Block = Annotated[TextBlock | LineBlock, Field(discriminator="type")]
 
 
 class Section(Part):
-    id: str
-    heading: str
-    blocks: list[Block] = Field(min_length=1)
+    """One part of the explanation: a heading and the blocks under it."""
+
+    id: str = Field(description="A name for the section, unique in the explanation.")
+    heading: Md
+    blocks: list[Block] = Field(
+        min_length=1, description="What the section says, in reading order."
+    )
 
 
 class Draft(Part):
-    """The part of an explanation the model writes."""
+    """An explanation of one move of a chess game."""
 
-    sections: list[Section] = Field(min_length=1)
+    sections: list[Section] = Field(
+        min_length=1, description="The parts of the explanation, in reading order."
+    )
 
     @model_validator(mode="after")
     def unique_ids(self) -> Draft:

@@ -9,6 +9,7 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
+    SystemPromptPart,
     TextPart,
     ToolCallPart,
     ToolReturnPart,
@@ -19,6 +20,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 import hindsight.explain.__main__ as cli
 from hindsight.analysis.maia import MODEL, Maia
 from hindsight.explain import run
+from hindsight.explain.contract import Draft
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 STOCKFISH = shutil.which("stockfish")
@@ -126,6 +128,16 @@ def user_texts(messages: list[ModelMessage]) -> list[str]:
     ]
 
 
+def system_texts(messages: list[ModelMessage]) -> list[str]:
+    return [
+        p.content
+        for m in messages
+        if isinstance(m, ModelRequest)
+        for p in m.parts
+        if isinstance(p, SystemPromptPart)
+    ]
+
+
 def scripted() -> tuple[Reply, dict]:
     record: dict = {"names": set(), "descriptions": [], "returns": {}}
 
@@ -137,6 +149,8 @@ def scripted() -> tuple[Reply, dict]:
         ]
         k = sum(isinstance(m, ModelResponse) for m in messages)
         if k == 0:
+            record["system"] = system_texts(messages)[0]
+            record["task"] = user_texts(messages)[0]
             return ModelResponse(
                 parts=[
                     ToolCallPart("stockfish", {"path": ["b5"]}),
@@ -172,6 +186,8 @@ def run_cli(
     seen: dict,
     *extra: str,
     attempts: str = "2",
+    pgn: Path = PGN,
+    move: str = "7",
 ) -> int:
     def make_model(config, key):
         seen["key"] = key
@@ -185,7 +201,7 @@ def run_cli(
     monkeypatch.setenv("HINDSIGHT_ENGINE_STOCKFISH", STOCKFISH or "stockfish")
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_TRACE_DIR", str(tmp_path / "traces"))
     monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", str(tmp_path / "cache.json"))
-    return cli.main([str(PGN), "7", *extra])
+    return cli.main([str(pgn), move, *extra])
 
 
 needs_engines = pytest.mark.skipif(
@@ -219,6 +235,27 @@ def test_unparsable_answer_then_good_one(
     assert seen["key"] == "test-key"
     assert record["names"] == {"stockfish", "maia", "view_board"}
     assert all(record["descriptions"])
+    system = record["system"]
+    assert json.dumps(Draft.model_json_schema(), indent=2) in system
+    for link in ("move:@game:PLY", "move:SAN,SAN,...", "sq:e4"):
+        assert link in system
+    for word in (
+        "note",
+        "weak",
+        "Voice",
+        "club player",
+        "Plain English",
+        "check",
+        "win points",
+        "stockfish",
+        "view_board",
+    ):
+        assert word not in system
+    assert record["task"] == (
+        "Move to explain: 7...b5, played by Black.\n"
+        "White: the opponent, rated 1486.\n"
+        "Black: the Player, rated 1466."
+    )
     returns = record["returns"]
     assert returns["stockfish"].startswith(
         "White to move. Scores are from White's view."
@@ -226,6 +263,29 @@ def test_unparsable_answer_then_good_one(
     assert returns["maia"].startswith("Black to move.")
     assert "Bc4: attacked by b5" in returns["view_board"]
     assert (tmp_path / "cache.json").exists()
+
+
+@needs_engines
+def test_task_for_an_opponent_move_without_ratings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lines = PGN.read_text().splitlines()
+    kept = [x for x in lines if not x.startswith(("[WhiteElo", "[BlackElo"))]
+    assert len(kept) == len(lines) - 2
+    copy = tmp_path / "unrated.pgn"
+    copy.write_text("\n".join(kept) + "\n")
+    tasks: list[str] = []
+
+    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        tasks.append(user_texts(messages)[0])
+        return ModelResponse(parts=[TextPart(json.dumps(OUTPUT))])
+
+    assert run_cli(reply, tmp_path, monkeypatch, {}, pgn=copy, move="8.") == 0
+    assert tasks[0] == (
+        "Move to explain: 8.Bb3, played by White.\n"
+        "White: the opponent, rating unknown.\n"
+        "Black: the Player, rating unknown."
+    )
 
 
 @needs_engines

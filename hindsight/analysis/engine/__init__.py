@@ -54,13 +54,6 @@ def win_chance(cp: float) -> float:
     return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
 
 
-def score_text(line: Line) -> str:
-    """Score from White's view as text: +0.35, #3 (White mates) or -#2 (Black mates)."""
-    if line.mate is not None:
-        return f"#{line.mate}" if line.mate > 0 else f"-#{-line.mate}"
-    return f"{(line.cp or 0) / 100:+.2f}"
-
-
 def _capped_cp(cp: int | None, mate: int | None) -> int:
     """White-view centipawns, with mates held at MATE_CP so they stay comparable."""
     if mate is not None:

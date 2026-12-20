@@ -4,15 +4,6 @@ from dataclasses import dataclass, field
 
 import chess
 
-VALUE = {
-    chess.PAWN: 1,
-    chess.KNIGHT: 3,
-    chess.BISHOP: 3,
-    chess.ROOK: 5,
-    chess.QUEEN: 9,
-    chess.KING: 0,
-}
-
 
 @dataclass(frozen=True)
 class PieceFacts:
@@ -41,7 +32,6 @@ class Facts:
     """Facts about one position; checks and captures are SAN moves for the side to move."""
 
     turn: str
-    material: dict[str, int]
     pieces: list[PieceFacts]
     pinned: list[str]
     kings: list[KingFacts]
@@ -117,13 +107,6 @@ def _kings(board: chess.Board) -> list[KingFacts]:
 
 def facts(board: chess.Board) -> Facts:
     """Compute the facts for a position."""
-    material = {
-        _color(color): sum(
-            VALUE[p.piece_type] for p in board.piece_map().values() if p.color == color
-        )
-        for color in (chess.WHITE, chess.BLACK)
-    }
-
     checks, captures = [], []
     for move in board.legal_moves:
         if board.gives_check(move):
@@ -132,7 +115,6 @@ def facts(board: chess.Board) -> Facts:
             captures.append(board.san(move))
     return Facts(
         turn=_color(board.turn),
-        material=material,
         pieces=_pieces(board),
         pinned=[
             piece_name(board, s)

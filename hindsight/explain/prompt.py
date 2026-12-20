@@ -1,197 +1,37 @@
-"""The instructions, the task text and the retry message for the model."""
+"""The instructions, the task and the retry message for the model."""
 
-import chess
+import json
 
-from hindsight.analysis.engine import Engine, Line, score_text
 from hindsight.analysis.game import Game
-from hindsight.config import Config
-from hindsight.explain.facts import Facts, facts
-from hindsight.explain.tools import LINE_PLIES, TOP_LINES, ascii_board
-
-AUDIENCE = "a club player, about 1500 rapid"
-
-VOICE = """Voice:
-- The reader is the Player: {audience}. Call them "you". Call the opponent by colour ("White" or "Black"). The task says which colour the Player had and who made the move explained.
-- Plain English, short sentences, one idea each."""
-
-FORMAT = """Output: exactly one JSON object and nothing else:
-{{"sections": [Section, ...]}}
-Section = {{"id": unique id, "heading": Md, "blocks": [Block, ...]}}
-Block = {{"type": "text", "text": Md}} | {{"type": "line", "id": unique id, "label": text, "moves": [{{"san": SAN, "note": Md}}, ...]}}
-Section ids are unique, and line ids are unique across the whole answer. "note" is optional.
-A line starts from the explanation's position: its first move is made there (the move explained or another move for the side to move). Write each SAN exactly: "x" only on captures, "+" only on check, "#" only on mate.
-{{"san": SAN, "weak": true}} marks a move you know is bad.
-
-Md is text that may hold links:
-- [label](move:SAN,SAN,...) is a path of moves from the explanation's position (BEFORE the move explained); the last SAN is the move meant. Example: [8.Bxg5](move:g5,Bxg5) is the reply Bxg5 after ...g5.
-- [label](move:@game:PLY) is a move of the game; PLY is a number (0 = White's first move).
-- [label](sq:e4) is a square; the label may be a phrase ("the c4 bishop").
-
-Tools (each takes a path of SAN moves from the explanation's position; [] = the position itself):
-- stockfish(path): Stockfish's top {top_lines} lines at the end of the path.
-- maia(path): the moves a human at the game's ratings would likely play at the end of the path.
-- view_board(path): the board, the pieces and the board facts at the end of the path.
-An illegal path returns an error with the legal moves."""
-
-
-def numbered(board: chess.Board, san: str) -> str:
-    """SAN of a move at board with its move number: 8.Bg3 or 7...b5."""
-    return f"{board.fullmove_number}{'.' if board.turn == chess.WHITE else '...'}{san}"
-
-
-def clock(seconds: float | None) -> str:
-    if seconds is None:
-        return "unknown"
-    minutes, rest = divmod(seconds, 60)
-    return f"{int(minutes)}:{rest:04.1f}"
-
-
-def line_text(board: chess.Board, line: Line, plies: int) -> str:
-    moves = [chess.Move.from_uci(u) for u in line.uci[:plies]]
-    return f"{score_text(line)}: {board.variation_san(moves)}"
-
-
-def render_facts(facts: Facts) -> str:
-    """Facts as text."""
-    rows = [f"{facts.turn.title()} to move."]
-    if facts.checkmate:
-        rows.append(f"{facts.turn.title()} is checkmated.")
-    white, black = facts.material.get("white", 0), facts.material.get("black", 0)
-    lead = (
-        "level"
-        if white == black
-        else f"{'White' if white > black else 'Black'} is {abs(white - black)} ahead"
-    )
-    rows.append(f"Material: White {white}, Black {black} ({lead}).")
-    rows.append("Attacked pieces (attackers are enemy pieces, defenders own pieces):")
-    attacked = [p for p in facts.pieces if p.attackers]
-    for p in attacked:
-        bits = [f"attacked by {', '.join(p.attackers)}"]
-        bits.append(
-            f"defended by {', '.join(p.defenders)}" if p.defenders else "UNDEFENDED"
-        )
-        if p.piece in facts.pinned:
-            bits.append("PINNED to its king")
-        rows.append(f"  {p.color} {p.piece}: {'; '.join(bits)}")
-    if not attacked:
-        rows.append("  none")
-
-    for color in ("white", "black"):
-        idle = [
-            p.piece
-            for p in facts.pieces
-            if p.color == color and not p.attackers and not p.defenders
-        ]
-        rows.append(
-            f"Undefended {color} pieces not under attack: {', '.join(idle) or 'none'}"
-        )
-    other_pins = [p for p in facts.pinned if p not in {q.piece for q in attacked}]
-    if other_pins:
-        rows.append(f"Also pinned to their king: {', '.join(other_pins)}")
-    rows.append("Kings:")
-    for k in facts.kings:
-        bits = [f"safe flight squares: {', '.join(k.flight_squares) or 'none'}"]
-        if k.in_check:
-            bits.insert(0, "IN CHECK")
-        if k.attacked_neighbours:
-            bits.append(
-                f"enemy attacks squares next to it: {', '.join(k.attacked_neighbours)}"
-            )
-        rows.append(f"  {k.color} king on {k.square}: {'; '.join(bits)}")
-
-    side = facts.turn.title()
-    rows.append(f"{side} checks: {', '.join(facts.checks) or 'none'}")
-    rows.append(f"{side} captures: {', '.join(facts.captures) or 'none'}")
-    return "\n".join(rows)
-
-
-def engine_lines(engine: Engine, board: chess.Board, config: Config) -> list[str]:
-    """Stockfish's top lines at a board as text rows."""
-    if board.is_game_over():
-        return [f"  The game is over here ({board.result()})."]
-    lines = engine.lines(board, TOP_LINES)
-    return [f"  {line_text(board, line, LINE_PLIES)}" for line in lines]
-
-
-def header(game: Game, ply: int, reply: str | None) -> str:
-    board = game.at(ply)
-    san = game.played(ply)
-    label = game.move_label(ply)
-    color = game.color(ply).title()
-    other = "Black" if color == "White" else "White"
-    side = game.mover(ply)
-    you = color if side == "player" else other
-    who = "you" if side == "player" else color
-
-    rows = [
-        f"You (the Player) had {you}; the opponent had {'Black' if you == 'White' else 'White'}."
-    ]
-    last = (
-        f" ({'you' if side == 'opponent' else other} just played {game.move_label(ply - 1)})"
-        if ply
-        else ""
-    )
-    rows.append(f"Position before {label}{last}; {color} to move. This is PLY {ply}.")
-    rows += [f"FEN: {board.fen()}", ascii_board(board)]
-    rows.append(
-        f"Clocks: {color} {clock(game.clocks(ply))} after this move; {other} {clock(game.clocks(ply - 1)) if ply else 'unknown'} after its previous move."
-    )
-    rows.append(
-        f"Move to explain: {label}, played by {who} ({color if side == 'player' else 'the opponent'}) in the game."
-    )
-
-    if reply is not None:
-        after = game.at(ply, [san])
-        rows.append(
-            f"Link example: the reply {reply} to the move is [{numbered(after, reply)}](move:{san},{reply})."
-        )
-    return "\n".join(rows)
-
-
-def task_text(game: Game, engine: Engine, ply: int, config: Config) -> str:
-    """Header, facts and Stockfish's lines at the position, the move's drop, and the replies to it."""
-    board = game.at(ply)
-    san = game.played(ply)
-    label = game.move_label(ply)
-    color = game.color(ply).title()
-    other = "Black" if color == "White" else "White"
-    n = TOP_LINES
-
-    judgement = engine.judge(board, san)
-    after = game.at(ply, [san])
-    replies = [] if after.is_game_over() else engine.lines(after, n)
-    reply = replies[0].san[0] if replies else None
-    rows = [
-        header(game, ply, reply),
-        "",
-        "Board facts in this position (before the move):",
-        render_facts(facts(board)),
-        "",
-        f"Stockfish's top {n} lines here (depth {config.engine.depth}, score from White's view):",
-        *engine_lines(engine, board, config),
-        f"Compared with Stockfish's top choice {numbered(board, judgement.best)}, {label} gives away {judgement.drop} win points.",
-        "",
-    ]
-    if after.is_game_over():
-        rows.append("The game is over after this move.")
-    else:
-        rows.append(f"Stockfish's top {n} replies for {other} after {label}:")
-        rows += [f"  {line_text(after, line, LINE_PLIES)}" for line in replies]
-
-    rows += [
-        "",
-        "For any other position (after the move, after another move, along a line), call view_board, stockfish and maia with the path to it.",
-        f"Use at most {config.explain.max_tool_calls} tool calls.",
-        "Write the JSON.",
-    ]
-    return "\n".join(rows)
+from hindsight.explain.contract import Draft
 
 
 def instructions() -> str:
-    """Voice, output format and tools."""
-    voice = VOICE.format(audience=AUDIENCE)
-    form = FORMAT.format(top_lines=TOP_LINES)
-    return f"You write a chess explanation of one move of a game, as JSON.\n\n{voice}\n\n{form}"
+    return (
+        "You explain one move of a chess game.\n\n"
+        "Answer with one JSON object that matches this JSON schema, and nothing else:\n"
+        f"{json.dumps(Draft.model_json_schema(), indent=2)}\n\n"
+        "You have tools. The description of each tool says what it gives."
+    )
+
+
+def task(game: Game, ply: int) -> str:
+    mover = game.color(ply)
+    player = game.player_color(game.player)
+
+    def side(color: str) -> str:
+        who = "the Player" if color == player else "the opponent"
+        elo = game.elo(color)
+        rating = f"rated {elo}" if elo else "rating unknown"
+        return f"{color.title()}: {who}, {rating}."
+
+    return "\n".join(
+        [
+            f"Move to explain: {game.move_label(ply)}, played by {mover.title()}.",
+            side("white"),
+            side("black"),
+        ]
+    )
 
 
 def retry_message(errors: list[str]) -> str:
