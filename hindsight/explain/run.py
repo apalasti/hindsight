@@ -21,18 +21,18 @@ from pydantic_ai.models.instrumented import InstrumentationSettings, Instrumente
 from hindsight import llm
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
+from hindsight.analysis.maia import MODEL, Maia
 from hindsight.config import Config
-from hindsight.explain import prompt
+from hindsight.explain import prompt, tools
 from hindsight.explain.contract import Explanation
 from hindsight.explain.parse import ParseError, parse
-from hindsight.explain.tools import tools
 from hindsight.llm import make_model
 
 log = logging.getLogger("hindsight.explain")
 
 
 class SetupError(Exception):
-    """The run cannot start: no API key, or Stockfish does not start."""
+    """The run cannot start: no API key, Stockfish does not start, or the Maia model does not load."""
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,10 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
         ) from e
 
     with engine:
+        try:
+            human = Maia()
+        except Exception as e:  # onnxruntime raises its own types (NoSuchFile derives from Exception, not OSError)
+            raise SetupError(f"cannot load the Maia model {MODEL}: {e}") from e
         path = (
             config.explain.trace_dir
             / game.id
@@ -93,7 +97,11 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
                     config,
                     model,
                     messages,
-                    tools(game, engine, ply, config),
+                    [
+                        tools.stockfish(game, ply, engine),
+                        tools.maia(game, ply, human),
+                        tools.view_board(game, ply),
+                    ],
                     provider,
                 )
             )
@@ -109,7 +117,7 @@ async def attempts(
     config: Config,
     model: InstrumentedModel,
     messages: list[ModelMessage],
-    tools: list[Callable[..., Any]],
+    found: list[Callable[..., Any]],
     provider: TracerProvider,
 ) -> tuple[Explanation | None, list[str]]:
     """The first parsed explanation, else the last attempt's errors."""
@@ -121,7 +129,7 @@ async def attempts(
             start = len(messages)
             try:
                 messages = await llm.loop(
-                    model, messages, tools, max_tool_calls=config.explain.max_tool_calls
+                    model, messages, found, max_tool_calls=config.explain.max_tool_calls
                 )
             except Exception as e:  # noqa: BLE001
                 span.record_exception(e)

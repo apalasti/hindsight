@@ -35,8 +35,10 @@ def test_system_teaches_the_output_shape() -> None:
     assert '{"sections": [Section, ...]}' in text
     assert "top 3 lines" in text
     assert "claims" not in text.lower()
-    assert "engine_line" in text
-    assert "board_facts" in text
+    assert "stockfish(path)" in text
+    assert "maia(path)" in text
+    assert "view_board(path)" in text
+    assert "engine_line" not in text
     assert "had Black" not in text
     for word in ("template", "kind", "keys", "show", "review page"):
         assert word not in text
@@ -76,7 +78,7 @@ def test_task_for_player_move(game: Game, engine: Engine) -> None:
     assert "What you played" not in text
     assert "Board facts after" not in text
     assert "Board facts at the end" not in text
-    assert "call board_facts and engine_line" in text
+    assert "call view_board, stockfish and maia" in text
     assert (
         "Clocks: Black 15:08.0 after this move; White 15:40.9 after its previous move."
         in text

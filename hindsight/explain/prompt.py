@@ -6,9 +6,8 @@ from hindsight.analysis.engine import Engine, Line, score_text
 from hindsight.analysis.game import Game
 from hindsight.config import Config
 from hindsight.explain.facts import Facts, facts
+from hindsight.explain.tools import LINE_PLIES, TOP_LINES, ascii_board
 
-TOP_LINES = 3
-LINE_PLIES = 10
 AUDIENCE = "a club player, about 1500 rapid"
 
 VOICE = """Voice:
@@ -28,27 +27,16 @@ Md is text that may hold links:
 - [label](move:@game:PLY) is a move of the game; PLY is a number (0 = White's first move).
 - [label](sq:e4) is a square; the label may be a phrase ("the c4 bishop").
 
-Tools (both take a path of SAN moves from the explanation's position; [] = the position itself):
-- engine_line(path): Stockfish's top {top_lines} lines at the end of the path.
-- board_facts(path): material, attacked, undefended and pinned pieces, kings, checks and captures at the end of the path.
+Tools (each takes a path of SAN moves from the explanation's position; [] = the position itself):
+- stockfish(path): Stockfish's top {top_lines} lines at the end of the path.
+- maia(path): the moves a human at the game's ratings would likely play at the end of the path.
+- view_board(path): the board, the pieces and the board facts at the end of the path.
 An illegal path returns an error with the legal moves."""
 
 
 def numbered(board: chess.Board, san: str) -> str:
     """SAN of a move at board with its move number: 8.Bg3 or 7...b5."""
     return f"{board.fullmove_number}{'.' if board.turn == chess.WHITE else '...'}{san}"
-
-
-def ascii_board(board: chess.Board) -> str:
-    rows = []
-    for rank in range(7, -1, -1):
-        cells = (
-            p.symbol() if (p := board.piece_at(chess.square(f, rank))) else "."
-            for f in range(8)
-        )
-        rows.append(f"{rank + 1} " + " ".join(cells))
-    rows.append("  a b c d e f g h   (upper case = White)")
-    return "\n".join(rows)
 
 
 def clock(seconds: float | None) -> str:
@@ -192,7 +180,7 @@ def task_text(game: Game, engine: Engine, ply: int, config: Config) -> str:
 
     rows += [
         "",
-        "For any other position (after the move, after another move, along a line), call board_facts and engine_line with the path to it.",
+        "For any other position (after the move, after another move, along a line), call view_board, stockfish and maia with the path to it.",
         f"Use at most {config.explain.max_tool_calls} tool calls.",
         "Write the JSON.",
     ]
