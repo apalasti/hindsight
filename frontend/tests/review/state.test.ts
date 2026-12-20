@@ -5,7 +5,7 @@ import {
   initReview,
   reviewReducer,
   type Action,
-} from "./state";
+} from "@/review/state";
 import { act, at, move, moveListView, nav } from "./testkit";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

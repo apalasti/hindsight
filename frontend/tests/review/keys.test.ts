@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyAction } from "./keys";
+import { keyAction } from "@/review/keys";
 
 const press = (
   key: string,

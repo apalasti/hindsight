@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Analysis } from "./session";
-import { viewFor } from "./view";
+import type { Analysis } from "@/engine/session";
+import { viewFor } from "@/engine/view";
 
 const FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const analysis: Analysis = {

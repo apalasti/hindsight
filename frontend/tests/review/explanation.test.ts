@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Explanation, Review } from "@/api/types";
-import { clockLine, moveLabel, withExplanation } from "./explanation";
+import { clockLine, moveLabel, withExplanation } from "@/review/explanation";
 
 const game = (
   player: "white" | "black",

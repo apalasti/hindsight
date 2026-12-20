@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { playerShare } from "./evalBar";
+import { playerShare } from "@/engine/evalBar";
 
 describe("playerShare", () => {
   it("is 50 for an equal position", () => {

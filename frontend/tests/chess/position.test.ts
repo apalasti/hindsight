@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { legalDests, playFrom, sanOf, START_FEN } from "./position";
+import { legalDests, playFrom, sanOf, START_FEN } from "@/chess/position";
 
 describe("legalDests", () => {
   it("lists the 20 opening moves over 10 squares", () => {

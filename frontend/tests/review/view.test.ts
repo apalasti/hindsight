@@ -7,7 +7,7 @@ import {
   currentPosition,
   type Action,
   type ReviewState,
-} from "./state";
+} from "@/review/state";
 import { act, at, expl, long, move, nav } from "./testkit";
 import {
   boardMarks,
@@ -16,7 +16,7 @@ import {
   nextMoment,
   refTarget,
   reviewView,
-} from "./view";
+} from "@/review/view";
 
 const fresh = (player: Color = "white") =>
   initReview({ sans: ["e4", "e5", "Nf3", "Nc6", "Bb5"], player });

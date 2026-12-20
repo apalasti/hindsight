@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRef } from "./ref";
+import { parseRef } from "@/review/ref";
 
 describe("parseRef", () => {
   it.each([

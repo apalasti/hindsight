@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dragBoard, fitBoard, layoutFor, parseSaved } from "./boardSize";
+import { dragBoard, fitBoard, layoutFor, parseSaved } from "@/review/boardSize";
 
 describe("layoutFor", () => {
   it("is limited by width at 1280x800", () => {

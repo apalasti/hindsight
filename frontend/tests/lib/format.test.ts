@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTimeControl, lineTokens, moveRows, outcome } from "./format";
+import { formatTimeControl, lineTokens, moveRows, outcome } from "@/lib/format";
 
 describe("formatTimeControl", () => {
   it.each([

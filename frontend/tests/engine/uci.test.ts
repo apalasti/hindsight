@@ -6,7 +6,7 @@ import {
   pillSide,
   pvToSans,
   whiteScore,
-} from "./uci";
+} from "@/engine/uci";
 
 describe("parseInfo", () => {
   it("reads depth, multipv, cp score and pv", () => {

@@ -6,8 +6,8 @@ import {
   type Action,
   type Nav,
   type ReviewState,
-} from "./state";
-import { reviewView } from "./view";
+} from "@/review/state";
+import { reviewView } from "@/review/view";
 
 export const act = (state: ReviewState, ...actions: Action[]) =>
   actions.reduce(reviewReducer, state);
