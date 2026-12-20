@@ -24,7 +24,7 @@ from hindsight.analysis.game import Game
 from hindsight.analysis.maia import MODEL, Maia
 from hindsight.config import Config
 from hindsight.explain import prompt, tools
-from hindsight.explain.contract import Explanation
+from hindsight.explain.contract import By, Draft, Explanation
 from hindsight.explain.parse import ParseError, parse
 from hindsight.llm import make_model
 
@@ -91,7 +91,7 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
         ]
         try:
             explanation, errors = asyncio.run(
-                attempts(
+                explain(
                     game,
                     ply,
                     config,
@@ -111,52 +111,96 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
     return Outcome(explanation, errors, path)
 
 
-async def attempts(
+@dataclass(frozen=True)
+class Attempts:
+    history: list[ModelMessage]
+    draft: Draft | None
+    errors: list[str]
+    model_error: Exception | None = None
+
+
+def explanation_of(draft: Draft, game: Game, ply: int, config: Config) -> Explanation:
+    san = game.played(ply)
+    return Explanation(
+        id=f"{game.id}:{ply}:{san}",
+        game=game.id,
+        ply=ply,
+        move=san,
+        side=game.mover(ply),
+        sections=draft.sections,
+        by=By(model=config.llm.model, engine="stockfish", depth=config.engine.depth),
+    )
+
+
+async def explain(
     game: Game,
     ply: int,
     config: Config,
     model: InstrumentedModel,
     messages: list[ModelMessage],
-    found: list[Callable[..., Any]],
+    tools: list[Callable[..., Any]],
     provider: TracerProvider,
 ) -> tuple[Explanation | None, list[str]]:
-    """The first parsed explanation, else the last attempt's errors."""
+    """The conversation inside the `explain` span, then the Explanation from its Draft."""
     tracer = provider.get_tracer("hindsight.explain")
     attributes = {"game": game.id, "ply": ply, "model": config.llm.model}
     with tracer.start_as_current_span("explain", attributes=attributes) as span:
-        errors: list[str] = []
-        for n in range(1, config.explain.attempts + 1):
-            start = len(messages)
-            try:
-                messages = await llm.loop(
-                    model, messages, found, max_tool_calls=config.explain.max_tool_calls
-                )
-            except Exception as e:  # noqa: BLE001
-                span.record_exception(e)
-                span.set_status(Status(StatusCode.ERROR, str(e)))
-                return None, [f"model: {type(e).__name__}: {e}"]
-            used = llm.usage(messages[start:])
-            try:
-                explanation = parse(llm.text(messages), game, ply, config)
-            except ParseError as e:
-                errors = e.errors
-                log.info(
-                    "attempt %d: %d parse errors, %d tool calls, %d output tokens",
-                    n,
-                    len(errors),
-                    used.tool_calls,
-                    used.output_tokens,
-                )
-                messages = [*messages, llm.user(prompt.retry_message(errors))]
-                continue
+        result = await attempts(
+            model,
+            messages,
+            tools,
+            config.explain.attempts,
+            config.explain.max_tool_calls,
+        )
+        if result.model_error is not None:
+            span.record_exception(result.model_error)
+            span.set_status(Status(StatusCode.ERROR, str(result.model_error)))
+    if result.draft is None:
+        return None, result.errors
+    return explanation_of(result.draft, game, ply, config), []
+
+
+async def attempts(
+    model: InstrumentedModel,
+    messages: list[ModelMessage],
+    tools: list[Callable[..., Any]],
+    attempts: int,
+    max_tool_calls: int,
+) -> Attempts:
+    """Ask until an answer parses; the final history, the Draft if any, else the last errors."""
+    errors: list[str] = []
+    for n in range(1, attempts + 1):
+        start = len(messages)
+        try:
+            messages = await llm.loop(
+                model, messages, tools, max_tool_calls=max_tool_calls
+            )
+        except Exception as e:  # noqa: BLE001
+            return Attempts(
+                messages, None, [f"model: {type(e).__name__}: {e}"], model_error=e
+            )
+        used = llm.usage(messages[start:])
+        try:
+            draft = parse(llm.text(messages))
+        except ParseError as e:
+            errors = e.errors
             log.info(
-                "attempt %d parses, %d tool calls, %d output tokens",
+                "attempt %d: %d parse errors, %d tool calls, %d output tokens",
                 n,
+                len(errors),
                 used.tool_calls,
                 used.output_tokens,
             )
-            return explanation, []
-    return None, errors
+            messages = [*messages, llm.user(prompt.retry_message(errors))]
+            continue
+        log.info(
+            "attempt %d parses, %d tool calls, %d output tokens",
+            n,
+            used.tool_calls,
+            used.output_tokens,
+        )
+        return Attempts(messages, draft, [])
+    return Attempts(messages, None, errors)
 
 
 def write_explanation(path: Path, explanation: Explanation) -> None:

@@ -1,4 +1,4 @@
-"""The explanation contract: what the loop returns."""
+"""The explanation contract: the Draft the model answers with, and the Explanation built from it."""
 
 from typing import Annotated, Literal
 

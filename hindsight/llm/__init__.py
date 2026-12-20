@@ -47,10 +47,7 @@ async def loop(
     *,
     max_tool_calls: int = 24,
 ) -> list[ModelMessage]:
-    """Model requests and tool calls until the model answers in text; the input history plus the new messages.
-
-    Raises on model errors and on the tool-call limit.
-    """
+    """The input history plus the new messages once the model answers in text; raises on model errors and the tool-call limit."""
     agent = Agent(model, tools=list(tools), output_type=str)
     result = await agent.run(
         None,

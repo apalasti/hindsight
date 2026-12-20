@@ -2,6 +2,7 @@ import json
 import logging
 import shutil
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -18,8 +19,9 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 import hindsight.explain.__main__ as cli
+from hindsight.analysis.game import Game
 from hindsight.analysis.maia import MODEL, Maia
-from hindsight.explain import run
+from hindsight.explain import prompt, run
 from hindsight.explain.contract import Draft
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
@@ -167,9 +169,7 @@ def scripted() -> tuple[Reply, dict]:
                 if isinstance(p, ToolReturnPart)
             }
             return ModelResponse(parts=[TextPart("Here it is: {sect")])
-        retry = user_texts(messages)[-1]
-        assert "the answer is not valid JSON" in retry
-        assert "check" not in retry
+        record["retry"] = user_texts(messages)[-1]
         return ModelResponse(parts=[TextPart(json.dumps(OUTPUT))])
 
     return script, record
@@ -231,6 +231,8 @@ def test_unparsable_answer_then_good_one(
     )
     assert list(result) == ["v", "id", "game", "ply", "move", "side", "sections", "by"]
     assert "the explanation parses" in logs
+    assert "the answer is not valid JSON" in record["retry"]
+    assert "check" not in record["retry"]
     assert "passes" not in logs
     assert seen["key"] == "test-key"
     assert record["names"] == {"stockfish", "maia", "view_board"}
@@ -263,6 +265,27 @@ def test_unparsable_answer_then_good_one(
     assert returns["maia"].startswith("Black to move.")
     assert "Bc4: attacked by b5" in returns["view_board"]
     assert (tmp_path / "cache.json").exists()
+
+
+@needs_engines
+def test_retry_message_lists_every_parse_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad = {"sections": [{"id": "a", "heading": "h", "blocks": []}], "extra": 1}
+    retries: list[str] = []
+
+    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        texts = user_texts(messages)
+        if len(texts) == 1:
+            return ModelResponse(parts=[TextPart(json.dumps(bad))])
+        retries.append(texts[-1])
+        return ModelResponse(parts=[TextPart(json.dumps(OUTPUT))])
+
+    assert run_cli(reply, tmp_path, monkeypatch, {}) == 0
+    assert len(retries) == 1
+    assert "unknown top-level field 'extra'" in retries[0]
+    assert "sections[0].blocks:" in retries[0]
+    assert retries[0].count("\n- ") == 2
 
 
 @needs_engines
@@ -397,3 +420,12 @@ def test_maia_load_failure_exits_2(
     assert run_cli(not_json, tmp_path, monkeypatch, {}) == 2
     assert capsys.readouterr().out == ""
     assert "cannot load the Maia model" in caplog.text
+
+
+def test_task_reports_a_zero_rating_not_unknown() -> None:
+    game = replace(
+        Game.from_pgn(str(PGN), "palastiandras"), white_elo=0, black_elo=None
+    )
+    lines = prompt.task(game, 13).splitlines()
+    assert lines[1] == "White: the opponent, rated 0."
+    assert lines[2] == "Black: the Player, rating unknown."

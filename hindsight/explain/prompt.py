@@ -22,7 +22,7 @@ def task(game: Game, ply: int) -> str:
     def side(color: str) -> str:
         who = "the Player" if color == player else "the opponent"
         elo = game.elo(color)
-        rating = f"rated {elo}" if elo else "rating unknown"
+        rating = f"rated {elo}" if elo is not None else "rating unknown"
         return f"{color.title()}: {who}, {rating}."
 
     return "\n".join(
@@ -35,7 +35,6 @@ def task(game: Game, ply: int) -> str:
 
 
 def retry_message(errors: list[str]) -> str:
-    """Message that sends every parse error back to the model."""
     return (
         "Your answer does not parse:\n- "
         + "\n- ".join(errors)

@@ -1,13 +1,11 @@
-"""Builds the explanation from the model's JSON and the facts code fixes."""
+"""Validates the model's answer into a Draft."""
 
 import json
 import re
 
 from pydantic import ValidationError
 
-from hindsight.analysis.game import Game
-from hindsight.config import Config
-from hindsight.explain.contract import By, Draft, Explanation
+from hindsight.explain.contract import Draft
 
 
 class ParseError(Exception):
@@ -48,8 +46,8 @@ def messages(error: ValidationError) -> list[str]:
     return out
 
 
-def parse(text: str, game: Game, ply: int, config: Config) -> Explanation:
-    """Validate the model's sections, then add the fields code fixes."""
+def parse(text: str) -> Draft:
+    """Validate the model's answer: fence strip, JSON, Draft."""
     text = text.strip()
     m = FENCE.match(text)
     try:
@@ -61,17 +59,6 @@ def parse(text: str, game: Game, ply: int, config: Config) -> Explanation:
             ]
         ) from e
     try:
-        draft = Draft.model_validate(data)
+        return Draft.model_validate(data)
     except ValidationError as e:
         raise ParseError(messages(e)) from e
-
-    san = game.played(ply)
-    return Explanation(
-        id=f"{game.id}:{ply}:{san}",
-        game=game.id,
-        ply=ply,
-        move=san,
-        side=game.mover(ply),
-        sections=draft.sections,
-        by=By(model=config.llm.model, engine="stockfish", depth=config.engine.depth),
-    )
