@@ -11,7 +11,10 @@ def instructions() -> str:
         "You explain one move of a chess game.\n\n"
         "Answer with one JSON object that matches this JSON schema, and nothing else:\n"
         f"{json.dumps(Draft.model_json_schema(), indent=2)}\n\n"
-        "You have tools. The description of each tool says what it gives."
+        "You have tools. The description of each tool says what it gives.\n\n"
+        "The moves that stockfish and maia return are legal; do not check them.\n"
+        "Trust the material line of view_board; do not count material again.\n"
+        "Do not write the JSON in your thinking; write it once, as your answer."
     )
 
 

@@ -247,12 +247,16 @@ def test_unparsable_answer_then_good_one(
         "Voice",
         "club player",
         "Plain English",
-        "check",
+        "Code checks",
         "win points",
-        "stockfish",
-        "view_board",
     ):
         assert word not in system
+    for rule in (
+        "The moves that stockfish and maia return are legal; do not check them.",
+        "Trust the material line of view_board; do not count material again.",
+        "Do not write the JSON in your thinking; write it once, as your answer.",
+    ):
+        assert rule in system
     assert record["task"] == (
         "Move to explain: 7...b5, played by Black.\n"
         "White: the opponent, rated 1486.\n"
