@@ -23,6 +23,7 @@ from hindsight.analysis.game import Game
 from hindsight.analysis.maia import MODEL, Maia
 from hindsight.explain import prompt, run
 from hindsight.explain.contract import Draft
+from hindsight.llm import LlmSettings
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 STOCKFISH = shutil.which("stockfish")
@@ -189,7 +190,7 @@ def run_cli(
     pgn: Path = PGN,
     move: str = "7",
 ) -> int:
-    def make_model(config, key):
+    def make_model(config: LlmSettings, key: str) -> FunctionModel:
         seen["key"] = key
         return FunctionModel(reply, model_name="scripted")
 

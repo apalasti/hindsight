@@ -20,7 +20,9 @@ def fixture_explanation(**changes: object) -> Explanation:
     return Explanation.model_validate(data)
 
 
-def scripted(outcome: Outcome | Exception, calls: list[tuple[str, int, str | None]]):
+def scripted(
+    outcome: Outcome | Exception, calls: list[tuple[str, int, str | None]]
+) -> ExplainFn:
     def explain(game: Game, ply: int, config: Config) -> Outcome:
         calls.append((game.id, ply, config.player))
         if isinstance(outcome, Exception):
@@ -64,7 +66,9 @@ def test_404_when_there_is_no_game(make_explain_client: Make, id: str) -> None:
 
 
 @pytest.mark.parametrize("body", [{"ply": -1}, {"ply": "x"}, {}], ids=str)
-def test_422_when_ply_is_not_a_game_move(make_explain_client: Make, body) -> None:
+def test_422_when_ply_is_not_a_game_move(
+    make_explain_client: Make, body: dict[str, object]
+) -> None:
     calls: list[tuple[str, int, str | None]] = []
     client = make_explain_client(scripted(ok(), calls))
 

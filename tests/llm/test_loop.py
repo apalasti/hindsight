@@ -6,6 +6,7 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
+    ModelResponsePart,
     SystemPromptPart,
     TextPart,
     ThinkingPart,
@@ -20,7 +21,7 @@ from hindsight import llm
 USAGE = RequestUsage(input_tokens=10, output_tokens=3)
 
 
-def respond(*parts) -> ModelResponse:
+def respond(*parts: ModelResponsePart) -> ModelResponse:
     return ModelResponse(parts=list(parts), usage=USAGE)
 
 
