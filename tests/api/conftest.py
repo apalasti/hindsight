@@ -1,13 +1,13 @@
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from hindsight.analysis.game import Game
-from hindsight.api.app import ExplainFn, create_app
+from hindsight.api.app import ExplainFn, app, get_config, get_explainer
 from hindsight.config import Config
 from hindsight.explain.run import Outcome
 from tests.configs import make_config
@@ -20,6 +20,12 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in list(os.environ):
         if name.startswith("HINDSIGHT_") or name == "OLLAMA_API_KEY":
             monkeypatch.delenv(name)
+
+
+@pytest.fixture(autouse=True)
+def clean_overrides() -> Iterator[None]:
+    yield
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture
@@ -36,7 +42,10 @@ def make_client(games: Path) -> Callable[[str | None], TestClient]:
         raise AssertionError("explain is not part of the review endpoint")
 
     def make(player: str | None = "palastiandras") -> TestClient:
-        return TestClient(create_app(make_config(player, games=games), explain))
+        config = make_config(player, games=games)
+        app.dependency_overrides[get_config] = lambda: config
+        app.dependency_overrides[get_explainer] = lambda: explain
+        return TestClient(app)
 
     return make
 
@@ -49,9 +58,9 @@ def client(make_client: Callable[[str | None], TestClient]) -> TestClient:
 @pytest.fixture
 def make_explain_client(games: Path) -> Callable[[ExplainFn], TestClient]:
     def make(explain_fn: ExplainFn) -> TestClient:
-        return TestClient(
-            create_app(make_config(games=games), explain_fn),
-            raise_server_exceptions=False,
-        )
+        config = make_config(games=games)
+        app.dependency_overrides[get_config] = lambda: config
+        app.dependency_overrides[get_explainer] = lambda: explain_fn
+        return TestClient(app, raise_server_exceptions=False)
 
     return make
