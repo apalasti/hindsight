@@ -13,7 +13,6 @@ def instructions() -> str:
         f"{json.dumps(Draft.model_json_schema(), indent=2)}\n\n"
         "You have tools. The description of each tool says what it gives.\n\n"
         "The moves that stockfish and maia return are legal; do not check them.\n"
-        "Trust the material line of view_board; do not count material again.\n"
         "Do not write the JSON in your thinking; write it once, as your answer."
     )
 

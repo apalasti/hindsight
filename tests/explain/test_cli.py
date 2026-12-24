@@ -253,7 +253,6 @@ def test_unparsable_answer_then_good_one(
         assert word not in system
     for rule in (
         "The moves that stockfish and maia return are legal; do not check them.",
-        "Trust the material line of view_board; do not count material again.",
         "Do not write the JSON in your thinking; write it once, as your answer.",
     ):
         assert rule in system
@@ -267,7 +266,7 @@ def test_unparsable_answer_then_good_one(
         "White to move. Scores are from White's view."
     )
     assert returns["maia"].startswith("Black to move.")
-    assert "Bc4: attacked by b5" in returns["view_board"]
+    assert returns["view_board"].startswith("White to move.")
     assert (tmp_path / "cache.json").exists()
 
 

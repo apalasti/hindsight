@@ -93,46 +93,34 @@ def test_render_probabilities_shows_tiny_values_as_under_one_percent() -> None:
     assert text == "Black to move.\nm0 70%, m1 <1%, m2 30%"
 
 
-START_PIECES = (
-    "White pieces: Ke1, Qd1, Ra1, Rh1, Bc1, Bf1, Nb1, Ng1, "
-    "a2, b2, c2, d2, e2, f2, g2, h2"
-)
-
-
 def test_render_board_start_position() -> None:
-    text = tools.render_board(chess.Board())
-    rows = text.splitlines()
+    rows = tools.render_board(chess.Board()).splitlines()
     assert rows[0] == "White to move."
     assert rows[1] == "8 r n b q k b n r"
     assert rows[9] == "  a b c d e f g h   (upper case = White)"
-    assert START_PIECES in rows
-    assert (
-        "Black pieces: Ke8, Qd8, Ra8, Rh8, Bc8, Bf8, Nb8, Ng8, "
-        "a7, b7, c7, d7, e7, f7, g7, h7"
-    ) in rows
-    assert "Material: equal." in rows
-    assert "FEN" not in text
-    assert "White checks: none" in rows
+    assert rows[10:] == [
+        "Castling rights: White O-O and O-O-O; Black O-O and O-O-O.",
+        "En passant: none.",
+        "Halfmoves since the last capture or pawn move: 0.",
+        "Move number: 1.",
+    ]
 
 
-@pytest.mark.parametrize(
-    ("fen", "material"),
-    [
-        ("4k3/8/8/8/8/8/P7/4K3 w - - 0 1", "Material: White is up a pawn."),
-        ("4k3/p7/8/8/8/8/8/4K3 w - - 0 1", "Material: Black is up a pawn."),
-        ("4k3/8/8/8/8/8/PP6/4K3 w - - 0 1", "Material: White is up two pawns."),
-        (
-            "4k3/r7/8/8/8/8/PP6/2B1K3 w - - 0 1",
-            "Material: White is up a bishop and two pawns; Black is up a rook.",
-        ),
-        (
-            "4k3/8/8/8/8/8/PN6/3QK3 w - - 0 1",
-            "Material: White is up a queen, a knight and a pawn.",
-        ),
-    ],
-)
-def test_render_board_material_is_a_piece_difference(fen: str, material: str) -> None:
-    assert material in tools.render_board(chess.Board(fen)).splitlines()
+def test_render_board_state_after_lost_castling_rights() -> None:
+    board = chess.Board("r3k2r/8/8/8/8/8/8/R3K2R b Kq - 7 23")
+    assert tools.render_board(board).splitlines()[10:] == [
+        "Castling rights: White O-O; Black O-O-O.",
+        "En passant: none.",
+        "Halfmoves since the last capture or pawn move: 7.",
+        "Move number: 23.",
+    ]
+
+
+def test_render_board_en_passant_only_when_legal() -> None:
+    board = chess.Board()
+    for move in ("e4", "a6", "e5", "d5"):
+        board.push_san(move)
+    assert "En passant: possible on d6." in tools.render_board(board).splitlines()
 
 
 def test_render_board_checkmate() -> None:
@@ -141,30 +129,6 @@ def test_render_board_checkmate() -> None:
         board.push_san(move)
     rows = tools.render_board(board).splitlines()
     assert rows[:2] == ["White to move.", "White is checkmated."]
-
-
-def test_render_board_pin_and_attack_rows() -> None:
-    board = chess.Board(
-        "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
-    )
-    board.push_san("d6")
-    text = tools.render_board(board)
-    assert "Nc6: attacked by Bb5; defended by b7; PINNED to its king" in text
-
-
-@needs_game
-def test_render_board_rows_in_the_sample_game() -> None:
-    game = Game.from_pgn(str(PGN), player="palastiandras")
-    text = tools.render_board(game.at(PLY, sans("b5")))
-    rows = text.splitlines()
-    assert rows[0] == "White to move."
-    assert rows[10] == (
-        "White pieces: Ke1, Qf3, Ra1, Rh1, Bc4, Bh4, Nc3, Ng1, "
-        "a2, b2, c2, d3, e4, f2, g2, h2"
-    )
-    assert "Material: equal." in rows
-    assert "  white Bc4: attacked by b5; defended by d3" in rows
-    assert "White checks: Bxf7+" in rows
 
 
 @pytest.fixture

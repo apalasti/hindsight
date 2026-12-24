@@ -7,7 +7,6 @@ import chess
 from hindsight.analysis.engine import Engine, Line
 from hindsight.analysis.game import Game, IllegalPathError, San
 from hindsight.analysis.maia import Maia
-from hindsight.explain.facts import facts, piece_name
 
 Tool = Callable[[list[str]], str]
 
@@ -15,23 +14,6 @@ TOP_LINES = 3
 LINE_PLIES = 10
 MAIA_MASS = 0.9
 MAIA_MOVES = 5
-
-PIECE_ORDER = (
-    chess.KING,
-    chess.QUEEN,
-    chess.ROOK,
-    chess.BISHOP,
-    chess.KNIGHT,
-    chess.PAWN,
-)
-MATERIAL_NOUNS = {
-    chess.QUEEN: "queen",
-    chess.ROOK: "rook",
-    chess.BISHOP: "bishop",
-    chess.KNIGHT: "knight",
-    chess.PAWN: "pawn",
-}
-NUMBERS = ["a", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 
 
 def _board(game: Game, ply: int, path: list[str]) -> chess.Board | str:
@@ -83,7 +65,7 @@ def maia(game: Game, ply: int, model: Maia) -> Tool:
 
 def view_board(game: Game, ply: int) -> Tool:
     def view_board(path: list[str]) -> str:
-        """The board after a path of SAN moves from the explanation's position: picture, piece list and board facts.
+        """The board after a path of SAN moves from the explanation's position: side to move, picture, castling rights, en passant and move counters.
 
         Args:
             path: SAN moves played from the explanation's position (the position before the move explained), e.g. ["b5", "Bb3"]; [] means the position itself.
@@ -121,84 +103,34 @@ def render_probabilities(board: chess.Board, probabilities: dict[San, float]) ->
     return f"{'White' if board.turn else 'Black'} to move.\n{', '.join(shown)}"
 
 
-def _material(board: chess.Board) -> str:
-    clauses = []
-    for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
-        parts = []
-        for piece_type, noun in MATERIAL_NOUNS.items():
-            mine = len(board.pieces(piece_type, color))
-            theirs = len(board.pieces(piece_type, not color))
-            if mine > theirs:
-                n = mine - theirs
-                parts.append(f"{NUMBERS[n - 1]} {noun if n == 1 else f'{noun}s'}")
-        if parts:
-            lead = (
-                parts[0]
-                if len(parts) == 1
-                else f"{', '.join(parts[:-1])} and {parts[-1]}"
-            )
-            clauses.append(f"{name} is up {lead}")
-    return f"Material: {'; '.join(clauses) or 'equal'}."
+def _castling(board: chess.Board, color: chess.Color) -> str:
+    sides = []
+    if board.has_kingside_castling_rights(color):
+        sides.append("O-O")
+    if board.has_queenside_castling_rights(color):
+        sides.append("O-O-O")
+    return " and ".join(sides) or "none"
 
 
-def _pieces(board: chess.Board, color: chess.Color) -> str:
-    names = []
-    for piece_type in PIECE_ORDER:
-        squares = sorted(board.pieces(piece_type, color), key=chess.square_name)
-        names += [piece_name(board, s) for s in squares]
-    return f"{'White' if color else 'Black'} pieces: {', '.join(names)}"
+def _en_passant(board: chess.Board) -> str:
+    if board.ep_square is None or not board.has_legal_en_passant():
+        return "none"
+    return f"possible on {chess.square_name(board.ep_square)}"
 
 
 def render_board(board: chess.Board) -> str:
-    """The side to move, the board picture, piece lists, material and board facts."""
-    f = facts(board)
-    side = f.turn.title()
+    """The side to move, the board picture and the rest of the FEN state in words."""
+    side = "White" if board.turn else "Black"
     rows = [f"{side} to move."]
-    if f.checkmate:
+    if board.is_checkmate():
         rows.append(f"{side} is checkmated.")
     rows += [
         ascii_board(board),
-        _pieces(board, chess.WHITE),
-        _pieces(board, chess.BLACK),
-        _material(board),
-        "Attacked pieces (attackers are enemy pieces, defenders own pieces):",
+        f"Castling rights: White {_castling(board, chess.WHITE)}; Black {_castling(board, chess.BLACK)}.",
+        f"En passant: {_en_passant(board)}.",
+        f"Halfmoves since the last capture or pawn move: {board.halfmove_clock}.",
+        f"Move number: {board.fullmove_number}.",
     ]
-    attacked = [p for p in f.pieces if p.attackers]
-    for p in attacked:
-        bits = [f"attacked by {', '.join(p.attackers)}"]
-        bits.append(
-            f"defended by {', '.join(p.defenders)}" if p.defenders else "UNDEFENDED"
-        )
-        if p.piece in f.pinned:
-            bits.append("PINNED to its king")
-        rows.append(f"  {p.color} {p.piece}: {'; '.join(bits)}")
-    if not attacked:
-        rows.append("  none")
-
-    for color in ("white", "black"):
-        idle = [
-            p.piece
-            for p in f.pieces
-            if p.color == color and not p.attackers and not p.defenders
-        ]
-        rows.append(
-            f"Undefended {color} pieces not under attack: {', '.join(idle) or 'none'}"
-        )
-    other_pins = [p for p in f.pinned if p not in {q.piece for q in attacked}]
-    if other_pins:
-        rows.append(f"Also pinned to their king: {', '.join(other_pins)}")
-    rows.append("Kings:")
-    for k in f.kings:
-        bits = [f"safe flight squares: {', '.join(k.flight_squares) or 'none'}"]
-        if k.in_check:
-            bits.insert(0, "IN CHECK")
-        if k.attacked_neighbours:
-            bits.append(
-                f"enemy attacks squares next to it: {', '.join(k.attacked_neighbours)}"
-            )
-        rows.append(f"  {k.color} king on {k.square}: {'; '.join(bits)}")
-    rows.append(f"{side} checks: {', '.join(f.checks) or 'none'}")
-    rows.append(f"{side} captures: {', '.join(f.captures) or 'none'}")
     return "\n".join(rows)
 
 
