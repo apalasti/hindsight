@@ -6,24 +6,26 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from opentelemetry.sdk.trace import TracerProvider
+from pydantic_ai import Agent
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
-    SystemPromptPart,
     TextPart,
     ToolCallPart,
     ToolReturnPart,
     UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
 from hindsight import cli
+from hindsight.agent import LlmSettings
 from hindsight.analysis.game import Game
-from hindsight.analysis.maia import MODEL, Maia
-from hindsight.explain import prompt, setup
+from hindsight.analysis.maia import MODEL
+from hindsight.explain import prompt
 from hindsight.explain.contract import Draft
-from hindsight.llm import LlmSettings
 
 PGN = Path(__file__).resolve().parents[2] / "data/explain/games/186802833334.pgn"
 STOCKFISH = shutil.which("stockfish")
@@ -63,27 +65,6 @@ OUTPUT = {
         },
     ],
 }
-
-
-def test_stockfish_start_failure_exits_2(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "test-key")
-    monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
-    monkeypatch.setenv(
-        "HINDSIGHT_ENGINE_STOCKFISH", str(tmp_path / "no-such-stockfish")
-    )
-    monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", str(tmp_path / "cache.json"))
-    monkeypatch.setenv("HINDSIGHT_TRACES", str(tmp_path / "traces"))
-    monkeypatch.setattr(cli, "load_maia", lambda: None)
-    assert cli.main([str(PGN), "7"]) == 2
-    out, logs = capsys.readouterr().out, caplog.text
-    assert out == ""
-    assert "cannot start stockfish" in logs
-    assert "Traceback" not in logs
 
 
 def test_plain_number_without_player_exits_2(
@@ -142,16 +123,6 @@ def user_texts(messages: list[ModelMessage]) -> list[str]:
     ]
 
 
-def system_texts(messages: list[ModelMessage]) -> list[str]:
-    return [
-        p.content
-        for m in messages
-        if isinstance(m, ModelRequest)
-        for p in m.parts
-        if isinstance(p, SystemPromptPart)
-    ]
-
-
 def scripted() -> tuple[Reply, dict]:
     record: dict = {"names": set(), "descriptions": [], "returns": {}}
 
@@ -163,7 +134,7 @@ def scripted() -> tuple[Reply, dict]:
         ]
         k = sum(isinstance(m, ModelResponse) for m in messages)
         if k == 0:
-            record["system"] = system_texts(messages)[0]
+            record["system"] = info.instructions
             record["task"] = user_texts(messages)[0]
             return ModelResponse(
                 parts=[
@@ -197,19 +168,22 @@ def run_cli(
     monkeypatch: pytest.MonkeyPatch,
     seen: dict,
     *extra: str,
-    attempts: str = "2",
     pgn: Path = PGN,
     move: str = "7",
 ) -> int:
-    def make_model(config: LlmSettings, key: str) -> FunctionModel:
-        seen["key"] = key
-        return FunctionModel(reply, model_name="scripted")
+    def make_agent(settings: LlmSettings, provider: TracerProvider) -> Agent:
+        seen["key"] = settings.api_key and settings.api_key.get_secret_value()
+        return Agent(
+            InstrumentedModel(
+                FunctionModel(reply, model_name="scripted"),
+                InstrumentationSettings(tracer_provider=provider),
+            )
+        )
 
-    monkeypatch.setattr(setup, "make_model", make_model)
+    monkeypatch.setattr(cli, "make_agent", make_agent)
     monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "test-key")
     monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
     monkeypatch.setenv("HINDSIGHT_ENGINE_DEPTH", "8")
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_ATTEMPTS", attempts)
     monkeypatch.setenv("HINDSIGHT_ENGINE_STOCKFISH", STOCKFISH or "stockfish")
     monkeypatch.setenv("HINDSIGHT_TRACES", str(tmp_path / "traces"))
     monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", str(tmp_path / "cache.json"))
@@ -241,7 +215,7 @@ def test_unparsable_answer_then_good_one(
         "player",
         "b5",
     )
-    assert list(result) == ["v", "id", "game", "ply", "move", "side", "sections", "by"]
+    assert set(result) == {"v", "id", "game", "ply", "move", "side", "sections"}
     assert "the explanation parses" in logs
     assert "the answer is not valid JSON" in record["retry"]
     assert "check" not in record["retry"]
@@ -340,7 +314,7 @@ def test_trace_file(
     assert str(files[0]) in caplog.text
     text = files[0].read_text()
     names = {json.loads(line)["name"] for line in text.splitlines()}
-    assert "explain" in names
+    assert any(n.startswith("invoke_agent") for n in names)
     assert any(n.startswith("chat ") for n in names)
     assert "not valid JSON" in text
     assert "test-key" not in text
@@ -359,7 +333,7 @@ def test_out_writes_the_explanation(
     assert capsys.readouterr().out == ""
     result = json.loads(out.read_text())
     assert result["id"] == "186802833334:13:b5"
-    assert list(result) == ["v", "id", "game", "ply", "move", "side", "sections", "by"]
+    assert set(result) == {"v", "id", "game", "ply", "move", "side", "sections"}
     assert [p.name for p in out.parent.iterdir()] == ["13.json"]
 
 
@@ -405,36 +379,6 @@ def test_no_attempt_parses_exits_1(
     assert "no attempt parses" in logs
     assert "nothing printed" in logs
     assert "the answer is not valid JSON" in logs
-
-
-@needs_engines
-def test_tool_call_limit_ends_the_run(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_MAX_TOOL_CALLS", "1")
-    seen_texts: list[str] = []
-
-    def calls_forever(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        seen_texts.extend(user_texts(messages))
-        return ModelResponse(parts=[ToolCallPart("view_board", {"path": []})])
-
-    assert run_cli(calls_forever, tmp_path, monkeypatch, {}, attempts="3") == 1
-    assert "UsageLimitExceeded" in caplog.text
-    assert not any("does not parse" in t for t in seen_texts)
-
-
-def test_maia_load_failure_exits_2(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.setattr(setup, "Maia", lambda: Maia(tmp_path / "missing.onnx"))
-    assert run_cli(not_json, tmp_path, monkeypatch, {}) == 2
-    assert capsys.readouterr().out == ""
-    assert "cannot load the Maia model" in caplog.text
 
 
 def test_task_reports_a_zero_rating_not_unknown() -> None:

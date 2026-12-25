@@ -4,6 +4,7 @@ Usage: uv run --group evaluation python -m scripts.evaluate NAME [--moves FILE] 
 """
 
 import argparse
+import asyncio
 import json
 import logging
 import os
@@ -14,9 +15,10 @@ from typing import Any
 
 import chess.engine
 from dotenv import load_dotenv
-from opentelemetry.sdk.trace import Span, SpanProcessor
+from opentelemetry.sdk.trace import Span, SpanProcessor, TracerProvider
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
+from hindsight.agent import make_agent
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
 from hindsight.analysis.maia import Maia
@@ -28,10 +30,8 @@ from hindsight.api.review import (
     read_validated,
 )
 from hindsight.config import Config, ConfigError
-from hindsight.explain import prompt
-from hindsight.explain.run import explain_move
-from hindsight.explain.setup import SetupError, chat_model, load_maia
-from scripts.mlflow_convert import DEFAULT_URL, chat_messages
+from hindsight.explain import ExplainFailedError, explain
+from scripts.mlflow_convert import DEFAULT_URL, chat_messages, system_messages
 
 DEFAULT_MOVES = Path(__file__).resolve().parents[1] / "config" / "evaluation.json"
 EXPERIMENT = "prompt-evaluation"
@@ -52,7 +52,7 @@ def read_moves(path: Path, games: Path, player: str | None) -> Moves:
     try:
         entries = read_validated(path, str(path), TypeAdapter(list[Move]))
         if not entries:
-            raise SetupError(f"{path}: no moves")
+            raise ValueError(f"{path}: no moves")
         loaded: dict[str, Game] = {}
         moves: Moves = []
         seen: set[tuple[str, int]] = set()
@@ -62,15 +62,15 @@ def read_moves(path: Path, games: Path, player: str | None) -> Moves:
                 loaded[entry.game], _ = load_game(folder, entry.game, player)
             game = loaded[entry.game]
             if not 0 <= entry.ply < len(game.moves):
-                raise SetupError(f"{path}: game {game.id} has no ply {entry.ply}")
+                raise ValueError(f"{path}: game {game.id} has no ply {entry.ply}")
             if (game.id, entry.ply) in seen:
-                raise SetupError(f"{path}: game {game.id} ply {entry.ply} twice")
+                raise ValueError(f"{path}: game {game.id} ply {entry.ply} twice")
             seen.add((game.id, entry.ply))
             moves.append((game, entry.ply))
     except GameNotFoundError as e:
-        raise SetupError(f"no game file {games / str(e) / 'game.pgn'}") from None
+        raise ValueError(f"no game file {games / str(e) / 'game.pgn'}") from None
     except BrokenFileError as e:
-        raise SetupError(" ".join(str(e).split())) from None
+        raise ValueError(" ".join(str(e).split())) from None
     return moves
 
 
@@ -79,7 +79,7 @@ def check_server(url: str) -> None:
         with urllib.request.urlopen(f"{url}/health", timeout=10):
             pass
     except (OSError, ValueError, HTTPException) as e:
-        raise SetupError(
+        raise ValueError(
             f"MLflow does not answer at {url} (start it with `just mlflow`): {e}"
         ) from None
 
@@ -88,7 +88,7 @@ def check_stockfish(path: str) -> None:
     try:
         chess.engine.SimpleEngine.popen_uci(path).quit()
     except (OSError, chess.engine.EngineError) as e:
-        raise SetupError(f"cannot start stockfish {path!r}: {e}") from None
+        raise ValueError(f"cannot start stockfish {path!r}: {e}") from None
 
 
 class ChatMessages(SpanProcessor):
@@ -102,7 +102,7 @@ class ChatMessages(SpanProcessor):
         attributes = span.attributes or {}
         trace = span.get_span_context().trace_id
         if "gen_ai.input.messages" in attributes:
-            chat = self._last[trace] = chat_messages(
+            chat = self._last[trace] = system_messages(attributes) + chat_messages(
                 json.loads(str(attributes["gen_ai.input.messages"]))
                 + json.loads(str(attributes.get("gen_ai.output.messages", "[]")))
             )
@@ -154,22 +154,16 @@ def evaluate(
         mlflow.update_current_trace(session_id=f"{game}:{ply}")
         # MLflow skips the scorers of a row that raises
         try:
-            outcome = explain_move(
-                games[game],
-                ply,
-                config.explain,
-                config.llm,
-                engine,
-                maia,
-                provider,
-            )
+            # one agent per row: its HTTP client must not be shared between event loops
+            agent = make_agent(config.llm, provider)
+            explanation = asyncio.run(explain(agent, games[game], ply, engine, maia))
+        except ExplainFailedError as e:
+            return {"errors": e.errors}
         except Exception as e:
             log.exception("game %s ply %d failed", game, ply)
             return {"errors": [f"{type(e).__name__}: {e}"]}
-        if outcome.explanation is None:
-            return {"errors": outcome.errors}
         parsed.append((game, ply))
-        return outcome.explanation.dump()
+        return explanation.model_dump()
 
     @scorer
     def parses(outputs: dict) -> bool:
@@ -177,8 +171,10 @@ def evaluate(
 
     @scorer
     def tool_calls(trace: Trace) -> int:
+        # pydantic-ai's execute_tool span of the output parser has no call id
         return sum(
             span.get_attribute("gen_ai.operation.name") == "execute_tool"
+            and span.get_attribute("gen_ai.tool.call.id") is not None
             for span in trace.data.spans
         )
 
@@ -195,12 +191,10 @@ def evaluate(
         )
 
     with mlflow.start_run(run_name=name):
-        mlflow.log_text(prompt.instructions(), "instructions.txt")
         mlflow.log_params(
             {
                 "model": config.llm.model,
                 "depth": engine.depth,
-                "attempts": config.explain.attempts,
                 "moves": moves_file.name,
             }
         )
@@ -230,16 +224,16 @@ def main(argv: list[str] | None = None) -> int:
         config = Config.load()
         moves = read_moves(args.moves, config.games, config.player)
         check_server(url)
-        chat_model(config.llm)
+        make_agent(config.llm, TracerProvider())
         check_stockfish(config.engine.stockfish)
-        maia = load_maia()
     except ConfigError as e:
         log.error("config: %s", e)
         return 2
-    except SetupError as e:
+    except ValueError as e:
         log.error("%s", e)
         return 2
 
+    maia = Maia()
     with Engine(config.engine) as engine:
         experiment, parsed = evaluate(
             args.name,

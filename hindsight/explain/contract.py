@@ -82,12 +82,6 @@ class Draft(Part):
         return self
 
 
-class By(Part):
-    model: str
-    engine: str
-    depth: int
-
-
 class Explanation(Draft):
     """One move in one position, explained."""
 
@@ -97,11 +91,3 @@ class Explanation(Draft):
     ply: int
     move: str
     side: Literal["player", "opponent"]
-    by: By
-
-    def dump(self) -> dict:
-        """The contract JSON shape, in the contract's field order."""
-        order = ("v", "id", "game", "ply", "move", "side", "sections", "by")
-        data = self.model_dump(mode="json", exclude_unset=True)
-        data["v"] = self.v
-        return {k: data[k] for k in order}

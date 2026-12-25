@@ -7,6 +7,7 @@ import json
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -140,6 +141,12 @@ def chat_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return chat
 
 
+def system_messages(attributes: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The run's instructions, which pydantic-ai keeps out of the gen_ai messages."""
+    parts = json.loads(attributes.get("gen_ai.system_instructions", "[]"))
+    return chat_messages([{"role": "system", "parts": parts}])
+
+
 def _conversation(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The last model request and its answer: each request repeats the history before it."""
     chats = [s for s in spans if "gen_ai.input.messages" in s["attributes"]]
@@ -162,8 +169,13 @@ def _span(span: dict[str, Any], conversation: list[dict[str, Any]]) -> dict[str,
             "mlflow.spanInputs": json.dumps(""),
             "mlflow.spanOutputs": json.dumps(""),
         }
-    elif name == "explain":
-        name = f"explain {attributes['game']} ply {attributes['ply']}"
+    elif name == "explain" or "metadata" in attributes:
+        if name == "explain":
+            move = attributes
+        else:
+            move = json.loads(attributes["metadata"])
+            conversation = system_messages(attributes) + conversation
+        name = f"explain {move['game']} ply {move['ply']}"
         users = [m["content"] for m in conversation if m["role"] == "user"]
         last = conversation[-1] if conversation else {}
         answer = last.get("content", "") if last.get("role") == "assistant" else ""

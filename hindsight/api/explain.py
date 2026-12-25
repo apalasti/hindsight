@@ -1,5 +1,7 @@
 """The explain endpoint's work: run the explainer for one game move and store the result."""
 
+import os
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -9,29 +11,13 @@ from hindsight.api.review import (
     explanations_folder,
     load_game,
 )
-from hindsight.explain.contract import Explanation
-from hindsight.explain.run import Outcome, write_explanation
+from hindsight.explain import Explanation
 
-__all__ = [
-    "ExplainFailedError",
-    "ExplainFn",
-    "NotAGameMoveError",
-    "explain_game_move",
-]
-
-type ExplainFn = Callable[[Game, int], Outcome]
+type ExplainFn = Callable[[Game, int], Explanation]
 
 
 class NotAGameMoveError(Exception):
     """The ply is not a move of the game."""
-
-
-class ExplainFailedError(Exception):
-    """No attempt gave a parsable explanation."""
-
-    def __init__(self, errors: list[str]) -> None:
-        super().__init__("no attempt gave a parsable explanation")
-        self.errors = errors
 
 
 def explain_game_move(
@@ -39,16 +25,27 @@ def explain_game_move(
 ) -> Explanation:
     """Explain the move at ply, write explanations/<ply>.json and return the Explanation.
 
-    Raise BrokenFileError, NotAGameMoveError, SetupError, ExplainFailedError or MismatchError.
+    Raise BrokenFileError, NotAGameMoveError, ExplainFailedError or MismatchError.
     """
     game, _ = load_game(folder, id, player)
     sans = game.sans()
     if ply not in range(len(sans)):
         raise NotAGameMoveError(f"ply {ply} is not a game move")
-    outcome = explain(game, ply)
-    explanation = outcome.explanation
-    if explanation is None:
-        raise ExplainFailedError(outcome.errors)
+    explanation = explain(game, ply)
     check_explanation(explanation, id, ply, sans)
     write_explanation(explanations_folder(folder) / f"{ply}.json", explanation)
     return explanation
+
+
+def write_explanation(path: Path, explanation: Explanation) -> None:
+    """Write the Explanation as JSON through a temp file and a rename."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tmp:
+            tmp.write(explanation.model_dump_json(indent=2) + "\n")
+        tmp_path.replace(path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise

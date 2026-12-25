@@ -37,7 +37,7 @@ name = "uses hierarchy"
 type = "layers"
 containers = ["hindsight"]
 exhaustive = true
-layers = ["api | cli", "config", "explain | moments", "llm | analysis"]
+layers = ["api | cli", "config", "explain | moments | agent | traces", "analysis"]
 
 [[tool.importlinter.contracts]]
 name = "inside analysis"
@@ -51,7 +51,7 @@ name = "inside explain"
 type = "layers"
 containers = ["hindsight.explain"]
 exhaustive = true
-layers = ["run", "setup | prompt | parse | tools", "contract"]
+layers = ["run", "prompt | parse | tools", "contract"]
 
 [[tool.importlinter.contracts]]
 name = "inside api"
@@ -67,11 +67,11 @@ source_modules = ["hindsight"]
 forbidden_modules = ["scripts", "tests"]
 
 [[tool.importlinter.contracts]]
-name = "only llm uses pydantic_ai"
+name = "only explain and agent use pydantic_ai"
 type = "protected"
 protected_modules = ["pydantic_ai"]
 # tests script the model with pydantic_ai's FunctionModel
-allowed_importers = ["hindsight.llm", "tests"]
+allowed_importers = ["hindsight.explain", "hindsight.agent", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

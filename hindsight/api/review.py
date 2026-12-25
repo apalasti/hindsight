@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
 
 from hindsight.analysis.game import Color, Game, Result
-from hindsight.explain.contract import Explanation
+from hindsight.explain import Explanation
 
 Kind = Literal["miss", "blunder", "mistake", "tricky"]
 
@@ -189,4 +189,4 @@ def load_explanations(folder: Path, id: str, game: Game) -> list[dict[str, Any]]
         except MismatchError as error:
             raise BrokenFileError(file, str(error)) from None
         found.append(explanation)
-    return [e.dump() for e in sorted(found, key=lambda e: e.ply)]
+    return [e.model_dump() for e in sorted(found, key=lambda e: e.ply)]

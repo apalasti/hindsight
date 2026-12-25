@@ -1,4 +1,4 @@
-"""Create what explain_move depends on."""
+"""The trace files of the explainer runs."""
 
 import logging
 from collections.abc import Generator
@@ -10,28 +10,8 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
 
 from hindsight.analysis.game import Game
-from hindsight.analysis.maia import MODEL, Maia
-from hindsight.llm import LlmSettings, Model, make_model
 
-log = logging.getLogger("hindsight.explain")
-
-
-class SetupError(Exception):
-    """The run cannot start: no API key, Stockfish does not start, or the Maia model does not load."""
-
-
-def chat_model(settings: LlmSettings) -> Model:
-    key = settings.api_key
-    if not key:
-        raise SetupError("HINDSIGHT_LLM_API_KEY is not set")
-    return make_model(settings, key.get_secret_value())
-
-
-def load_maia() -> Maia:
-    try:
-        return Maia()
-    except Exception as e:  # onnxruntime raises its own types (NoSuchFile derives from Exception, not OSError)
-        raise SetupError(f"cannot load the Maia model {MODEL}: {e}") from e
+log = logging.getLogger(__name__)
 
 
 @contextmanager

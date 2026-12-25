@@ -1,17 +1,19 @@
 """Command line: python -m hindsight.cli PGN MOVE [--config PATH] [--out FILE]."""
 
 import argparse
-import json
+import asyncio
 import logging
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+from hindsight.agent import make_agent
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
+from hindsight.analysis.maia import Maia
 from hindsight.config import Config, ConfigError
-from hindsight.explain.run import explain_move, write_explanation
-from hindsight.explain.setup import SetupError, load_maia, trace_file
+from hindsight.explain import ExplainFailedError, explain
+from hindsight.traces import trace_file
 
 log = logging.getLogger("hindsight.cli")
 
@@ -54,31 +56,34 @@ def main(argv: list[str] | None = None) -> int:
         side,
         game.id,
     )
-    try:
-        with Engine(config.engine) as engine:
-            maia = load_maia()
-            with trace_file(config.traces, game, ply) as provider:
-                outcome = explain_move(
-                    game, ply, config.explain, config.llm, engine, maia, provider
-                )
-    except SetupError as e:
-        log.error("%s", e)
-        return 2
-
-    if outcome.explanation is None:
-        log.warning(
-            "no attempt parses; %s; errors:",
-            "nothing written" if args.out else "nothing printed",
-        )
-        for error in outcome.errors:
-            log.warning("  %s", error)
-        return 1
+    with (
+        Engine(config.engine) as engine,
+        trace_file(config.traces, game, ply) as provider,
+    ):
+        try:
+            agent = make_agent(config.llm, provider)
+        except ValueError as e:
+            log.error("%s", e)
+            return 2
+        try:
+            explanation = asyncio.run(explain(agent, game, ply, engine, Maia()))
+        except ExplainFailedError as e:
+            log.warning(
+                "no attempt parses; %s; errors:",
+                "nothing written" if args.out else "nothing printed",
+            )
+            for error in e.errors:
+                log.warning("  %s", error)
+            return 1
     log.info("the explanation parses")
+    text = explanation.model_dump_json(indent=2)
     if args.out:
-        write_explanation(Path(args.out), outcome.explanation)
-        log.info("wrote %s", args.out)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        log.info("wrote %s", out)
     else:
-        print(json.dumps(outcome.explanation.dump(), indent=2))
+        print(text)
     return 0
 
 

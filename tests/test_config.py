@@ -6,10 +6,9 @@ from typing import Any
 
 import pytest
 
+from hindsight.agent import LlmSettings
 from hindsight.analysis.engine import EngineSettings
 from hindsight.config import Config, ConfigError
-from hindsight.explain import ExplainSettings
-from hindsight.llm import LlmSettings
 
 LLM = {"model": "m", "base_url": "http://x/v1"}
 
@@ -35,7 +34,6 @@ def test_defaults(tmp_path: Path) -> None:
     assert config.traces == Path("data/explain/traces")
     assert config.llm.api_key is None
     assert config.engine == EngineSettings()
-    assert config.explain == ExplainSettings()
     assert config.llm == LlmSettings(model="m", base_url="http://x/v1")
 
 
@@ -48,7 +46,6 @@ def test_json_file_sets_values_in_every_section(tmp_path: Path) -> None:
                 "games": "g",
                 "engine": {"depth": 9, "cache": "c.json"},
                 "llm": {**LLM, "timeout": 5},
-                "explain": {"attempts": 2},
             },
         )
     )
@@ -56,7 +53,6 @@ def test_json_file_sets_values_in_every_section(tmp_path: Path) -> None:
     assert config.games == Path("g")
     assert config.engine == EngineSettings(depth=9, cache=Path("c.json"))
     assert config.llm == LlmSettings(model="m", base_url="http://x/v1", timeout=5)
-    assert config.explain == ExplainSettings(attempts=2)
 
 
 def test_env_config_is_used_without_a_path(
@@ -88,13 +84,11 @@ def test_section_env_vars_beat_json(
 ) -> None:
     monkeypatch.setenv("HINDSIGHT_ENGINE_DEPTH", "7")
     monkeypatch.setenv("HINDSIGHT_LLM_MODEL", "other")
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_MAX_TOOL_CALLS", "3")
     monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", "x/c.json")
     config = Config.load(write(tmp_path, {"engine": {"depth": 9}, "llm": LLM}))
     assert config.engine.depth == 7
     assert config.engine.cache == Path("x/c.json")
     assert config.llm.model == "other"
-    assert config.explain.max_tool_calls == 3
 
 
 def test_top_level_env_vars(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -137,6 +131,7 @@ def test_llm_fields_can_come_from_env(
         ({"colour": 1}, "unknown keys colour"),
         ({"llm": {**LLM, "colour": 1}}, r"unknown keys llm\.colour"),
         ({"model": "m"}, "unknown keys model"),
+        ({"explain": {"attempts": 2}}, "unknown keys explain"),
         ({"engine": 3}, "engine is 3, want an object"),
     ],
 )
@@ -155,8 +150,8 @@ def test_stale_env_name_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 @pytest.mark.parametrize(
     ("section", "key", "value"),
     [
-        ("explain", "attempts", "many"),
-        ("explain", "attempts", 2.5),
+        ("engine", "depth", "many"),
+        ("engine", "depth", 2.5),
         ("engine", "depth", None),
         ("llm", "model", 3),
         (None, "games", 3),
@@ -183,14 +178,10 @@ def test_bad_env_cast_names_the_variable(
 
 
 @pytest.mark.parametrize("value", [0, -1])
-@pytest.mark.parametrize(
-    ("section", "key"),
-    [("engine", "depth"), ("explain", "attempts"), ("explain", "max_tool_calls")],
-)
-def test_at_least_one(tmp_path: Path, section: str, key: str, value: int) -> None:
-    data = {"llm": LLM, section: {key: value}}
+def test_at_least_one(tmp_path: Path, value: int) -> None:
+    data = {"llm": LLM, "engine": {"depth": value}}
     with pytest.raises(
-        ConfigError, match=rf"{section}\.{key} is {value}, want at least 1"
+        ConfigError, match=rf"engine\.depth is {value}, want at least 1"
     ):
         Config.load(write(tmp_path, data))
 
@@ -198,7 +189,7 @@ def test_at_least_one(tmp_path: Path, section: str, key: str, value: int) -> Non
 def test_at_least_one_applies_to_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_ATTEMPTS", "0")
+    monkeypatch.setenv("HINDSIGHT_ENGINE_DEPTH", "0")
     with pytest.raises(ConfigError, match="want at least 1"):
         Config.load(write(tmp_path, {"llm": LLM}))
 

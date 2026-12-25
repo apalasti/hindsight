@@ -5,14 +5,15 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from hindsight.analysis.engine import EngineSettings
 from hindsight.analysis.game import Game
 from hindsight.api import app as api
 from hindsight.api.app import ExplainFn, app, get_config, get_maia
-from hindsight.explain.contract import Explanation
-from hindsight.explain.run import Outcome
-from hindsight.explain.setup import SetupError
+from hindsight.explain import ExplainFailedError, Explanation
 from tests.configs import make_config
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/explanations"
@@ -25,19 +26,15 @@ def fixture_explanation(**changes: object) -> Explanation:
 
 
 def scripted(
-    outcome: Outcome | Exception, calls: list[tuple[str, int, str]]
+    outcome: Explanation | Exception, calls: list[tuple[str, int, str]]
 ) -> ExplainFn:
-    def explain(game: Game, ply: int) -> Outcome:
+    def explain(game: Game, ply: int) -> Explanation:
         calls.append((game.id, ply, game.mover(ply)))
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
 
     return explain
-
-
-def ok(**changes: object) -> Outcome:
-    return Outcome(fixture_explanation(**changes), [])
 
 
 def test_200_writes_the_file_and_returns_the_explanation(
@@ -47,12 +44,12 @@ def test_200_writes_the_file_and_returns_the_explanation(
     folder.mkdir()
     (folder / "21.json").write_text("old")
     calls: list[tuple[str, int, str]] = []
-    client = make_explain_client(scripted(ok(), calls))
+    client = make_explain_client(scripted(fixture_explanation(), calls))
 
     response = client.post("/api/games/186802833334/explain", json={"ply": 21})
 
     assert response.status_code == 200
-    assert response.json() == fixture_explanation().dump()
+    assert response.json() == fixture_explanation().model_dump()
     assert json.loads((folder / "21.json").read_text()) == response.json()
     assert calls == [("186802833334", 21, "player")]
     assert client.get("/api/games/186802833334").status_code == 200
@@ -61,7 +58,7 @@ def test_200_writes_the_file_and_returns_the_explanation(
 @pytest.mark.parametrize("id", ["999", "a.b"])
 def test_404_when_there_is_no_game(make_explain_client: Make, id: str) -> None:
     calls: list[tuple[str, int, str]] = []
-    client = make_explain_client(scripted(ok(), calls))
+    client = make_explain_client(scripted(fixture_explanation(), calls))
 
     response = client.post(f"/api/games/{id}/explain", json={"ply": 21})
 
@@ -74,7 +71,7 @@ def test_422_when_ply_is_not_a_game_move(
     make_explain_client: Make, body: dict[str, object]
 ) -> None:
     calls: list[tuple[str, int, str]] = []
-    client = make_explain_client(scripted(ok(), calls))
+    client = make_explain_client(scripted(fixture_explanation(), calls))
 
     response = client.post("/api/games/186802833334/explain", json=body)
 
@@ -83,7 +80,7 @@ def test_422_when_ply_is_not_a_game_move(
 
 
 def test_422_at_the_first_ply_past_the_game(make_explain_client: Make) -> None:
-    client = make_explain_client(scripted(ok(), []))
+    client = make_explain_client(scripted(fixture_explanation(), []))
     url = "/api/games/186802833334/explain"
     count = len(client.get("/api/games/186802833334").json()["game"]["moves"])
 
@@ -98,7 +95,9 @@ def test_502_when_no_attempt_parses_and_nothing_is_written(
     folder.mkdir()
     (folder / "21.json").write_text("old bytes")
     calls: list[tuple[str, int, str]] = []
-    client = make_explain_client(scripted(Outcome(None, ["bad ref", "no text"]), calls))
+    client = make_explain_client(
+        scripted(ExplainFailedError(["bad ref", "no text"]), calls)
+    )
 
     response = client.post("/api/games/186802833334/explain", json={"ply": 21})
 
@@ -110,17 +109,6 @@ def test_502_when_no_attempt_parses_and_nothing_is_written(
     assert [p.name for p in folder.iterdir()] == ["21.json"]
 
 
-def test_500_when_setup_fails(make_explain_client: Make) -> None:
-    client = make_explain_client(
-        scripted(SetupError("HINDSIGHT_LLM_API_KEY is not set"), [])
-    )
-
-    response = client.post("/api/games/186802833334/explain", json={"ply": 21})
-
-    assert response.status_code == 500
-    assert response.json() == {"detail": "HINDSIGHT_LLM_API_KEY is not set"}
-
-
 @pytest.mark.parametrize(
     ("changes", "field"),
     [({"move": "Qd7"}, "move"), ({"ply": 20}, "ply"), ({"game": "1"}, "game")],
@@ -128,7 +116,7 @@ def test_500_when_setup_fails(make_explain_client: Make) -> None:
 def test_500_when_the_result_does_not_match_the_request(
     make_explain_client: Make, games: Path, changes: dict, field: str
 ) -> None:
-    client = make_explain_client(scripted(ok(**changes), []))
+    client = make_explain_client(scripted(fixture_explanation(**changes), []))
 
     response = client.post("/api/games/186802833334/explain", json={"ply": 21})
 
@@ -145,31 +133,31 @@ def test_an_overridden_explainer_creates_no_engine_and_no_maia(
     make_explain_client: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(api, "Engine", fail)
-    monkeypatch.setattr(api, "load_maia", fail)
+    monkeypatch.setattr(api, "Maia", fail)
     api._cached_maia.cache_clear()
-    client = make_explain_client(scripted(ok(), []))
+    client = make_explain_client(scripted(fixture_explanation(), []))
 
     response = client.post("/api/games/186802833334/explain", json={"ply": 21})
 
     assert response.status_code == 200
 
 
-def test_500_when_a_dependency_cannot_be_set_up(
-    games: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def broken() -> None:
-        raise SetupError("cannot load the Maia model")
+def test_a_failed_maia_load_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    loads = iter([RuntimeError("no model"), "maia"])
 
-    monkeypatch.setattr(api, "load_maia", broken)
+    def load() -> object:
+        loaded = next(loads)
+        if isinstance(loaded, Exception):
+            raise loaded
+        return loaded
+
+    monkeypatch.setattr(api, "Maia", load)
     api._cached_maia.cache_clear()
-    config = make_config(games=games)
-    app.dependency_overrides[get_config] = lambda: config
-    client = TestClient(app, raise_server_exceptions=False)
-
-    response = client.post("/api/games/186802833334/explain", json={"ply": 21})
-
-    assert response.status_code == 500
-    assert response.json() == {"detail": "cannot load the Maia model"}
+    with pytest.raises(RuntimeError, match="no model"):
+        get_maia()
+    assert get_maia() == "maia"
+    assert get_maia() == "maia"
+    api._cached_maia.cache_clear()
 
 
 def test_404_for_an_unknown_game_creates_no_trace_file(
@@ -188,3 +176,32 @@ def test_404_for_an_unknown_game_creates_no_trace_file(
 
     assert response.status_code == 404
     assert not (tmp_path / "traces").exists()
+
+
+def test_the_explainer_runs_the_agent_and_writes_a_trace(
+    games: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sections = fixture_explanation().model_dump(mode="json")["sections"]
+
+    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        return ModelResponse(parts=[TextPart(json.dumps({"sections": sections}))])
+
+    monkeypatch.setattr(
+        api,
+        "make_agent",
+        lambda *_: Agent(FunctionModel(reply, model_name="scripted")),
+    )
+    config = make_config(
+        games=games, engine=EngineSettings(cache=tmp_path / "cache.json")
+    ).model_copy(update={"traces": tmp_path / "traces"})
+    app.dependency_overrides[get_config] = lambda: config
+    app.dependency_overrides[get_maia] = lambda: None
+    client = TestClient(app)
+
+    response = client.post("/api/games/186802833334/explain", json={"ply": 21})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == "186802833334:21:Qc7"
+    folder = games / "186802833334" / "explanations"
+    assert [p.name for p in folder.iterdir()] == ["21.json"]
+    assert len(list((tmp_path / "traces/186802833334/21").iterdir())) == 1

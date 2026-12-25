@@ -4,6 +4,7 @@ import json
 import re
 
 from pydantic import ValidationError
+from pydantic_core import from_json
 
 from hindsight.explain.contract import Draft
 
@@ -51,8 +52,8 @@ def parse(text: str) -> Draft:
     text = text.strip()
     m = FENCE.match(text)
     try:
-        data = json.loads(m.group(1) if m else text)
-    except (ValueError, RecursionError) as e:
+        data = from_json(m.group(1) if m else text)
+    except ValueError as e:
         raise ParseError(
             [
                 f"the answer is not valid JSON ({e}); answer with exactly one JSON object and nothing else"

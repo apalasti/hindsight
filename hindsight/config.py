@@ -13,9 +13,8 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
+from hindsight.agent import LlmSettings
 from hindsight.analysis.engine import EngineSettings
-from hindsight.explain import ExplainSettings
-from hindsight.llm import LlmSettings
 
 ENV_PREFIX = "HINDSIGHT_"
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "config" / "hindsight.json"
@@ -41,7 +40,6 @@ class Config(BaseSettings):
     engine: EngineSettings = EngineSettings()
     # validated even when absent, so that the error names llm.model rather than llm
     llm: LlmSettings = Field(default_factory=dict, validate_default=True)
-    explain: ExplainSettings = ExplainSettings()
 
     @field_validator("player", mode="before")
     @classmethod

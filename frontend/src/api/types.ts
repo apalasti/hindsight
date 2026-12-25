@@ -21,7 +21,6 @@ export type Explanation = {
   move: string;
   side: "player" | "opponent";
   sections: Section[];
-  by: { model: string; engine: string; depth: number };
 };
 
 export type Moment = { ply: number; kind: Kind };

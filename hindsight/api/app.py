@@ -1,5 +1,6 @@
 """The API server: uvicorn hindsight.api.app:app."""
 
+import asyncio
 import logging
 import threading
 from collections.abc import AsyncGenerator, Iterator
@@ -12,11 +13,11 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from hindsight.agent import make_agent
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
 from hindsight.analysis.maia import Maia
 from hindsight.api.explain import (
-    ExplainFailedError,
     ExplainFn,
     NotAGameMoveError,
     explain_game_move,
@@ -31,8 +32,8 @@ from hindsight.api.review import (
     load_review,
 )
 from hindsight.config import Config
-from hindsight.explain.run import Outcome, explain_move
-from hindsight.explain.setup import SetupError, load_maia, trace_file
+from hindsight.explain import ExplainFailedError, Explanation, explain
+from hindsight.traces import trace_file
 
 
 @asynccontextmanager
@@ -61,7 +62,7 @@ def get_engine(config: ConfigDep) -> Iterator[Engine]:
 # cache keeps no exception, so a failed load is tried again
 @cache
 def _cached_maia() -> Maia:
-    return load_maia()
+    return Maia()
 
 
 _maia_lock = threading.Lock()
@@ -77,13 +78,12 @@ type MaiaDep = Annotated[Maia, Depends(get_maia)]
 
 
 def get_explainer(config: ConfigDep, engine: EngineDep, maia: MaiaDep) -> ExplainFn:
-    def explain(game: Game, ply: int) -> Outcome:
+    def explain_move(game: Game, ply: int) -> Explanation:
         with trace_file(config.traces, game, ply) as provider:
-            return explain_move(
-                game, ply, config.explain, config.llm, engine, maia, provider
-            )
+            agent = make_agent(config.llm, provider)
+            return asyncio.run(explain(agent, game, ply, engine, maia))
 
-    return explain
+    return explain_move
 
 
 type ExplainerDep = Annotated[ExplainFn, Depends(get_explainer)]
@@ -94,11 +94,6 @@ class ExplainIn(BaseModel):
 
 
 app = FastAPI(lifespan=lifespan)
-
-
-@app.exception_handler(SetupError)
-def setup_failed(_: Request, error: SetupError) -> JSONResponse:
-    return JSONResponse({"detail": str(error)}, status_code=500)
 
 
 @app.get("/api/games/{id}", response_model=Review)
@@ -120,7 +115,7 @@ def feedback(id: str, body: FeedbackIn, config: ConfigDep) -> None:
 
 
 @app.post("/api/games/{id}/explain", response_model=None)
-def explain(
+def explain_endpoint(
     id: str, body: ExplainIn, config: ConfigDep, explainer: ExplainerDep
 ) -> Any:
     try:
@@ -138,4 +133,4 @@ def explain(
         return JSONResponse(
             {"detail": str(error), "errors": error.errors}, status_code=502
         )
-    return explanation.dump()
+    return explanation.model_dump()

@@ -7,14 +7,15 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from opentelemetry.sdk.trace import TracerProvider
+from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
+from hindsight.agent import LlmSettings
 from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.maia import MODEL, Maia
-from hindsight.explain import ExplainSettings, prompt, setup
-from hindsight.explain.setup import SetupError
-from hindsight.llm import LlmSettings
 from scripts import evaluate
 from tests.configs import make_config
 from tests.explain.test_cli import OUTPUT, PGN, user_texts
@@ -62,13 +63,13 @@ def move_list(tmp_path: Path, entries: object) -> Path:
 def test_bad_move_list(
     tmp_path: Path, games: Path, entries: object, message: str
 ) -> None:
-    with pytest.raises(SetupError, match=message) as error:
+    with pytest.raises(ValueError, match=message) as error:
         evaluate.read_moves(move_list(tmp_path, entries), games, "palastiandras")
     assert "\n" not in str(error.value)
 
 
 def test_unreadable_move_list(tmp_path: Path, games: Path) -> None:
-    with pytest.raises(SetupError, match=r"none\.json"):
+    with pytest.raises(ValueError, match=r"none\.json"):
         evaluate.read_moves(tmp_path / "none.json", games, "palastiandras")
 
 
@@ -153,9 +154,14 @@ def mlflow_uri(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]
 def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
     if "7...b5" not in user_texts(messages)[0]:
         return ModelResponse(parts=[TextPart("not json")])
-    if not any(isinstance(m, ModelResponse) for m in messages):
-        return ModelResponse(parts=[ToolCallPart("view_board", {"path": []})])
-    return ModelResponse(parts=[TextPart(json.dumps(OUTPUT))])
+    replies = (
+        ToolCallPart("view_board", {"path": []}),
+        TextPart("not json"),
+        TextPart(json.dumps(OUTPUT)),
+    )
+    return ModelResponse(
+        parts=[replies[sum(isinstance(m, ModelResponse) for m in messages)]]
+    )
 
 
 @pytest.mark.skipif(
@@ -178,19 +184,25 @@ def test_evaluation_run(
         engine=EngineSettings(
             stockfish=STOCKFISH or "stockfish", depth=8, cache=tmp_path / "cache.json"
         ),
-        explain=ExplainSettings(attempts=2),
     )
     moves = evaluate.read_moves(path, games, config.player)
 
     autolog_off: set[bool] = set()
 
-    def make_model(settings: LlmSettings, key: str) -> FunctionModel:
+    def make_agent(settings: LlmSettings, provider: TracerProvider) -> Agent:
         autolog_off.update(
             autologging_is_disabled(name) for name in ("openai", "pydantic_ai")
         )
-        return FunctionModel(reply, model_name="scripted")
+        return Agent(
+            InstrumentedModel(
+                FunctionModel(reply, model_name="scripted"),
+                InstrumentationSettings(
+                    tracer_provider=provider, include_content=True, version=6
+                ),
+            )
+        )
 
-    monkeypatch.setattr(setup, "make_model", make_model)
+    monkeypatch.setattr(evaluate, "make_agent", make_agent)
     scripted = LlmSettings(model="scripted", base_url="http://x/v1", api_key="k")
     config = config.model_copy(update={"llm": scripted})
     with Engine(config.engine) as engine:
@@ -212,13 +224,10 @@ def test_evaluation_run(
     assert run.data.params == {
         "model": "scripted",
         "depth": "8",
-        "attempts": "2",
         "moves": "moves.json",
     }
     assert run.data.metrics["parses/mean"] == pytest.approx(1 / 3)
     assert run.data.metrics["words/mean"] == 9
-    artifact = mlflow.artifacts.load_text(f"runs:/{run.info.run_id}/instructions.txt")
-    assert artifact == prompt.instructions()
 
     traces = mlflow.search_traces(locations=[experiment], return_type="list")
     assert len(traces) == 3
@@ -231,10 +240,9 @@ def test_evaluation_run(
         assert all(s.parent_id in spans for s in spans.values() if s is not root)
         ops = [s.get_attribute("gen_ai.operation.name") for s in spans.values()]
         good = root.inputs["ply"] == 13
-        assert [s.name for s in spans.values()].count("explain") == 1
-        assert ops.count("chat") == 2
-        assert ops.count("execute_tool") == int(good)
-        assert sum(s.span_type == "TOOL" for s in spans.values()) <= int(good)
+        assert ops.count("invoke_agent") == 1
+        assert ops.count("chat") == (3 if good else 4)
+        assert sum("draft" in s.name for s in spans.values()) == (2 if good else 4)
         assert sum("view_board" in s.name for s in spans.values()) == int(good)
         chats = [
             s
@@ -244,6 +252,8 @@ def test_evaluation_run(
         for span in (root, *chats):
             messages = span.get_attribute("mlflow.chat.messages")
             assert [m["role"] for m in messages][:2] == ["system", "user"]
+        conversation = json.dumps(root.get_attribute("mlflow.chat.messages"))
+        assert "the answer is not valid JSON" in conversation
         values = {a.name: a.value for a in trace.info.assessments}
         assert values["parses"] is good
         assert values["tool_calls"] == int(good)

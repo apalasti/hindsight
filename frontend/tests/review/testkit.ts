@@ -64,7 +64,6 @@ export const expl = (ply: number): Explanation => ({
   move: long[ply],
   side: "player",
   sections: [],
-  by: { model: "m", engine: "e", depth: 1 },
 });
 export const at = (ply: number) =>
   reviewReducer(initReview({ sans: long, player: "black" }), {
