@@ -221,6 +221,8 @@ def test_evaluation_run(
         spans = {s.span_id: s for s in trace.data.spans}
         (root,) = [s for s in spans.values() if s.parent_id is None]
         assert root.name == "explanation"
+        session = trace.info.trace_metadata["mlflow.trace.session"]
+        assert session == f"{GAME}:{root.inputs['ply']}"
         assert all(s.parent_id in spans for s in spans.values() if s is not root)
         ops = [s.get_attribute("gen_ai.operation.name") for s in spans.values()]
         good = root.inputs["ply"] == 13

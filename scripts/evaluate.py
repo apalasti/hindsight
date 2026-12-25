@@ -154,6 +154,8 @@ def evaluate(
 
     @mlflow.trace(name="explanation")
     def predict(game: str, ply: int) -> dict:
+        # MLflow's UI pairs the rows of two runs by session, and pydantic-ai gives each run a new one
+        mlflow.update_current_trace(session_id=f"{game}:{ply}")
         # MLflow skips the scorers of a row that raises
         try:
             # not shared: a model's HTTP client is bound to one event loop, and each row has its own
