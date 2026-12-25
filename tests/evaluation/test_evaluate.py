@@ -18,7 +18,7 @@ from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.maia import MODEL, Maia
 from scripts import evaluate
 from tests.configs import make_config
-from tests.explain.test_cli import OUTPUT, PGN, user_texts
+from tests.explain.support import OUTPUT, PGN, user_texts
 
 STOCKFISH = shutil.which("stockfish")
 GAME = "186802833334"

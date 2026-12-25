@@ -19,7 +19,7 @@ from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.game import Game
 from hindsight.analysis.maia import Maia
 from hindsight.explain import ExplainFailedError, Explanation, explain
-from tests.explain.test_cli import OUTPUT, PGN, Reply
+from tests.explain.support import OUTPUT, PGN, Reply, user_texts
 
 pytestmark = pytest.mark.skipif(not PGN.exists(), reason="test game missing")
 
@@ -66,6 +66,16 @@ def test_bad_answer_then_good_one(engine: Engine) -> None:
     explanation = run(agent_of(reply), engine)
     assert explanation.id == "186802833334:13:b5"
     assert len(requests) == 2
+
+
+def test_the_retry_message_lists_every_parse_error(engine: Engine) -> None:
+    bad = {"sections": [{"id": "a", "heading": "h", "blocks": []}], "extra": 1}
+    reply, requests = replies(TextPart(json.dumps(bad)), GOOD)
+    run(agent_of(reply), engine)
+    retry = user_texts(requests[1])[-1]
+    assert "unknown top-level field 'extra'" in retry
+    assert "sections[0].blocks:" in retry
+    assert retry.count("\n- ") == 2
 
 
 def test_used_up_attempts_give_the_last_parse_errors(engine: Engine) -> None:

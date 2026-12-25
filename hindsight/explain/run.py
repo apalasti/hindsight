@@ -1,6 +1,9 @@
 """Run the agent on one game move until an answer parses."""
 
+from collections.abc import Callable, Sequence
+
 from pydantic_ai import Agent, FunctionToolset, ModelRetry, TextOutput
+from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.usage import UsageLimits
 
@@ -20,6 +23,38 @@ class ExplainFailedError(Exception):
         self.errors = errors
 
 
+def explainer[T](
+    agent: Agent,
+    game: Game,
+    ply: int,
+    engine: Engine,
+    maia: Maia,
+    output: Callable[[str], T],
+    *,
+    attempts: int = 4,
+    capabilities: Sequence[AbstractCapability] = (),
+) -> Agent[object, T]:
+    """The agent's model, set up to explain the game move at `ply`; it wants prompt.task as the first message."""
+    return Agent(
+        agent.model,
+        instructions=prompt.instructions(),
+        toolsets=[
+            FunctionToolset(
+                [
+                    tools.stockfish(game, ply, engine),
+                    tools.maia(game, ply, maia),
+                    tools.view_board(game, ply),
+                ]
+            )
+        ],
+        output_type=TextOutput(output),
+        # a failed tool call counts until that tool succeeds, also across attempts
+        retries={"output": attempts - 1, "tools": attempts},
+        metadata={"game": game.id, "ply": ply},
+        capabilities=capabilities,
+    )
+
+
 async def explain(
     agent: Agent,
     game: Game,
@@ -31,23 +66,12 @@ async def explain(
     max_tool_calls: int | None = None,
 ) -> Explanation:
     """Ask the agent about the game move at `ply` until an answer parses; raise ExplainFailedError if none does."""
-    toolset = FunctionToolset(
-        [
-            tools.stockfish(game, ply, engine),
-            tools.maia(game, ply, maia),
-            tools.view_board(game, ply),
-        ]
-    )
     try:
-        result = await agent.run(
+        result = await explainer(
+            agent, game, ply, engine, maia, draft, attempts=attempts
+        ).run(
             prompt.task(game, ply),
-            instructions=prompt.instructions(),
-            toolsets=[toolset],
-            output_type=TextOutput(draft),
-            # a failed tool call counts until that tool succeeds, also across attempts
-            retries={"output": attempts - 1, "tools": attempts},
             usage_limits=UsageLimits(tool_calls_limit=max_tool_calls),
-            metadata={"game": game.id, "ply": ply},
         )
     except AgentRunError as e:
         raise ExplainFailedError(errors_of(e)) from e

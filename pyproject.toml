@@ -10,7 +10,7 @@ dependencies = [
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
     "opentelemetry-sdk>=1.46.1",
-    "pydantic-ai-slim[openai]>=2.81.0",
+    "pydantic-ai-slim[cli,openai]>=2.81.0",
     "pydantic-settings>=2.16.4",
     "python-dotenv>=1.2.4",
     "uvicorn>=0.58.0",
@@ -37,7 +37,13 @@ name = "uses hierarchy"
 type = "layers"
 containers = ["hindsight"]
 exhaustive = true
-layers = ["api | cli", "config", "explain | moments | agent | traces", "analysis"]
+layers = ["api", "config", "explain | moments | agent | traces", "analysis"]
+# the entry point of explain wires the packages together
+ignored_imports = [
+    "hindsight.explain.__main__ -> hindsight.agent",
+    "hindsight.explain.__main__ -> hindsight.config",
+    "hindsight.explain.__main__ -> hindsight.traces",
+]
 
 [[tool.importlinter.contracts]]
 name = "inside analysis"
@@ -51,7 +57,7 @@ name = "inside explain"
 type = "layers"
 containers = ["hindsight.explain"]
 exhaustive = true
-layers = ["run", "prompt | parse | tools", "contract"]
+layers = ["__main__", "run", "prompt | parse | tools", "contract"]
 
 [[tool.importlinter.contracts]]
 name = "inside api"
