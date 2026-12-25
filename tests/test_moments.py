@@ -21,7 +21,7 @@ def test_picks_the_six_moments_of_the_sample_game(tmp_path: Path) -> None:
     # Plies 67 and 68 sit on the 15 and 10 point lines; only one thread gives the same drops every run.
     with Engine(
         EngineSettings(
-            shutil.which("stockfish"),
+            stockfish=shutil.which("stockfish"),
             depth=14,
             threads=1,
             cache=tmp_path / "cache.json",

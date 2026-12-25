@@ -165,7 +165,11 @@ def test_view_board_and_its_illegal_path(game: Game) -> None:
 @needs_game
 @needs_stockfish
 def test_stockfish_tool(game: Game, tmp_path: Path) -> None:
-    with Engine(EngineSettings(STOCKFISH, 8, 1, tmp_path / "c.json")) as engine:
+    with Engine(
+        EngineSettings(
+            stockfish=STOCKFISH, depth=8, threads=1, cache=tmp_path / "c.json"
+        )
+    ) as engine:
         stockfish = tools.stockfish(game, PLY, engine)
         text = stockfish(["b5", "Bb3"])
         bad = stockfish(["e4"])

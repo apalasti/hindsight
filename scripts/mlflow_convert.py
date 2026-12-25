@@ -23,7 +23,7 @@ STATUS = {"UNSET": 0, "OK": 1, "ERROR": 2}
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     url = (args[0] if args else DEFAULT_URL).rstrip("/")
-    root = Config.load().explain.trace_dir
+    root = Config.load().traces
     failed = False
     for path in sorted(root.glob("*/*/*.jsonl")):
         record = SENT_DIR / path.relative_to(root)

@@ -1,11 +1,10 @@
 """Explain one chess move with a model and tools."""
 
-from dataclasses import dataclass
-from pathlib import Path
+from pydantic import Field
+
+from hindsight.settings import Int, Settings
 
 
-@dataclass(frozen=True)
-class ExplainSettings:
-    attempts: int = 4
-    max_tool_calls: int = 24
-    trace_dir: Path = Path("data/explain/traces")
+class ExplainSettings(Settings):
+    attempts: Int = Field(4, ge=1)
+    max_tool_calls: Int = Field(24, ge=1)

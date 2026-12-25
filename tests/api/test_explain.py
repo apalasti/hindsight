@@ -109,12 +109,14 @@ def test_502_when_no_attempt_parses_and_nothing_is_written(
 
 
 def test_500_when_setup_fails(make_explain_client: Make) -> None:
-    client = make_explain_client(scripted(SetupError("OLLAMA_API_KEY is not set"), []))
+    client = make_explain_client(
+        scripted(SetupError("HINDSIGHT_LLM_API_KEY is not set"), [])
+    )
 
     response = client.post("/api/games/186802833334/explain", json={"ply": 21})
 
     assert response.status_code == 500
-    assert response.json() == {"detail": "OLLAMA_API_KEY is not set"}
+    assert response.json() == {"detail": "HINDSIGHT_LLM_API_KEY is not set"}
 
 
 @pytest.mark.parametrize(

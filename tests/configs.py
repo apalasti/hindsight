@@ -13,9 +13,9 @@ def make_config(
     explain: ExplainSettings | None = None,
 ) -> Config:
     return Config(
-        player,
-        games,
-        engine or EngineSettings(),
-        LlmSettings(model="test-model", base_url="http://127.0.0.1:9/v1"),
-        explain or ExplainSettings(),
+        player=player,
+        games=games,
+        engine=engine or EngineSettings(),
+        llm=LlmSettings(model="test-model", base_url="http://127.0.0.1:9/v1"),
+        explain=explain or ExplainSettings(),
     )

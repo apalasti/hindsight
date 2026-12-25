@@ -18,7 +18,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/186802833334.pgn"
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in list(os.environ):
-        if name.startswith("HINDSIGHT_") or name == "OLLAMA_API_KEY":
+        if name.startswith("HINDSIGHT_"):
             monkeypatch.delenv(name)
 
 

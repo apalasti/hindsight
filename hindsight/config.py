@@ -1,13 +1,17 @@
 """The only code that reads config: defaults, a JSON file and HINDSIGHT_* env vars."""
 
-import dataclasses
 import json
 import os
-import types
-import typing
-from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Self
+
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic_core import ErrorDetails
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 from hindsight.analysis.engine import EngineSettings
 from hindsight.explain import ExplainSettings
@@ -18,43 +22,42 @@ DEFAULT_PATH = Path(__file__).resolve().parents[1] / "config" / "hindsight.json"
 
 
 class ConfigError(Exception):
-    """Raised for unknown keys, bad casts, values out of range or an unreadable config file."""
+    """Raised for unknown keys, bad values or an unreadable config file."""
 
 
-@dataclass(frozen=True)
-class _App:
-    player: str | None = None
-    games: Path = Path("data/games")
-
-
-SECTIONS: dict[str, type] = {
-    "engine": EngineSettings,
-    "llm": LlmSettings,
-    "explain": ExplainSettings,
-}
-POSITIVE = (("engine", "depth"), ("explain", "attempts"), ("explain", "max_tool_calls"))
-
-
-def _env_name(section: str, name: str) -> str:
-    return f"{ENV_PREFIX}{f'{section}_' if section else ''}{name}".upper()
-
-
-KNOWN_ENV = (
-    {f"{ENV_PREFIX}CONFIG"}
-    | {_env_name("", f.name) for f in fields(_App)}
-    | {_env_name(name, f.name) for name, cls in SECTIONS.items() for f in fields(cls)}
-)
-
-
-@dataclass(frozen=True)
-class Config:
+class Config(BaseSettings):
     """All settings: the top-level ones and one section per package."""
 
-    player: str | None
-    games: Path
-    engine: EngineSettings
-    llm: LlmSettings
-    explain: ExplainSettings
+    model_config = SettingsConfigDict(
+        env_prefix=ENV_PREFIX,
+        env_nested_delimiter="_",
+        env_nested_max_split=1,
+        frozen=True,
+    )
+
+    player: str | None = None
+    games: Path = Path("data/games")
+    traces: Path = Path("data/explain/traces")
+    engine: EngineSettings = EngineSettings()
+    # validated even when absent, so that the error names llm.model rather than llm
+    llm: LlmSettings = Field(default_factory=dict, validate_default=True)
+    explain: ExplainSettings = ExplainSettings()
+
+    @field_validator("player", mode="before")
+    @classmethod
+    def _no_player(cls, value: Any) -> Any:
+        none = isinstance(value, str) and value.strip().lower() in ("", "none", "null")
+        return None if none else value
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        _: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        **__: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return env_settings, init_settings
 
     @classmethod
     def load(cls, path: str | None = None) -> Self:
@@ -64,94 +67,61 @@ class Config:
             path = str(DEFAULT_PATH)
         data = _read(path) if path else {}
 
+        # env names match in any case, so a lower-case one must not slip past this check
         stale = sorted(
-            n for n in os.environ if n.startswith(ENV_PREFIX) and n not in KNOWN_ENV
+            n
+            for n in os.environ
+            if n.upper().startswith(ENV_PREFIX) and n not in KNOWN_ENV
         )
         if stale:
             raise ConfigError(
                 f"unknown env {', '.join(stale)}; known: {', '.join(sorted(KNOWN_ENV))}"
             )
+        # BaseSettings takes underscore keyword arguments as its own options
+        private = sorted(k for k in data if k.startswith("_"))
+        if private:
+            raise ConfigError(f"config {path}: unknown keys {', '.join(private)}")
 
-        top = {f.name for f in fields(_App)}
-        unknown = sorted(data.keys() - top - SECTIONS.keys())
-        if unknown:
-            raise ConfigError(
-                f"config {path}: unknown keys {', '.join(unknown)}; "
-                f"known: {', '.join([*top, *SECTIONS])}"
-            )
-
-        app = _merge(_App, "", {k: data[k] for k in top & data.keys()}, path)
-        sections: dict[str, Any] = {}
-        for name, settings in SECTIONS.items():
-            raw = data.get(name, {})
-            if not isinstance(raw, dict):
-                raise ConfigError(f"config {path}: {name} is {raw!r}, want an object")
-            sections[name] = _merge(settings, name, raw, path)
-
-        config = cls(app.player, app.games, **sections)
-        for name, key in POSITIVE:
-            value = getattr(getattr(config, name), key)
-            if value < 1:
-                raise ConfigError(f"{name}.{key} is {value}, want at least 1")
-        return config
-
-
-def _merge(settings: type, section: str, raw: dict[str, Any], path: str | None) -> Any:
-    hints = typing.get_type_hints(settings)
-    names = {f.name: f for f in fields(settings)}
-    unknown = sorted(raw.keys() - names.keys())
-    if unknown:
-        label = ", ".join(f"{section}.{k}" for k in unknown)
-        raise ConfigError(
-            f"config {path}: unknown keys {label}; known: {', '.join(names)}"
-        )
-    values: dict[str, Any] = {}
-    for name, field in names.items():
-        label = f"{section}.{name}" if section else name
-        env = _env_name(section, name)
-        if env in os.environ:
-            values[name] = _cast(label, os.environ[env], hints[name], f"env {env}")
-        elif name in raw:
-            values[name] = _cast(label, raw[name], hints[name], f"config {path}")
-        elif (
-            field.default is dataclasses.MISSING
-            and field.default_factory is dataclasses.MISSING
-        ):
-            raise ConfigError(f"{label} is missing; set it in the config file or {env}")
-    return settings(**values)
-
-
-def _cast(name: str, value: Any, kind: Any, source: str) -> Any:
-    optional = isinstance(kind, types.UnionType) and type(None) in typing.get_args(kind)
-    base = (
-        next((a for a in typing.get_args(kind) if a is not type(None)), kind)
-        if optional
-        else kind
-    )
-    bad = ConfigError(
-        f"{source}: {name} is {value!r}, want {getattr(base, '__name__', base)}{' or null' if optional else ''}"
-    )
-
-    if value is None:
-        if optional:
-            return None
-        raise bad
-    if isinstance(value, str):
-        if optional and value.strip().lower() in ("", "none", "null"):
-            return None
-        if base is str:
-            return value
         try:
-            return base(value.strip())
-        except ValueError:
-            raise bad from None
-    if isinstance(value, bool):
-        raise bad
-    if base is float and isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, base):
-        return value
-    raise bad
+            return cls(**data)
+        except ValidationError as e:
+            raise ConfigError(
+                "; ".join(_describe(error, path) for error in e.errors())
+            ) from None
+
+
+def _env_names() -> set[str]:
+    names = {f"{ENV_PREFIX}CONFIG"}
+    for name, field in Config.model_fields.items():
+        kind = field.annotation
+        if isinstance(kind, type) and issubclass(kind, BaseModel):
+            names |= {f"{ENV_PREFIX}{name}_{f}".upper() for f in kind.model_fields}
+        else:
+            names.add(f"{ENV_PREFIX}{name}".upper())
+    return names
+
+
+KNOWN_ENV = _env_names()
+
+
+def _describe(error: ErrorDetails, path: str | None) -> str:
+    loc = [str(part) for part in error["loc"]]
+    name, env = ".".join(loc), ENV_PREFIX + "_".join(loc).upper()
+    if error["type"] == "missing":
+        return f"{name} is missing; set it in the config file or {env}"
+    if error["type"] == "extra_forbidden":
+        return f"config {path}: unknown keys {name}"
+    source = f"env {env}" if env in os.environ else f"config {path}"
+    value = repr(error["input"])
+    want = error["msg"]
+    if error["type"] == "model_type":
+        want = "want an object"
+    if error["type"] == "greater_than_equal":
+        value, want = error["input"], "want at least 1"
+    # a malformed llm section may hold the key too
+    if loc[0] == "llm" and loc[1:2] in ([], ["api_key"]):
+        value = "hidden"
+    return f"{source}: {name} is {value}, {want}"
 
 
 def _read(path: str) -> dict[str, Any]:

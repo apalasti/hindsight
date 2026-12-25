@@ -71,7 +71,7 @@ def test_stockfish_start_failure_exits_2(
     capsys: pytest.CaptureFixture,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
+    monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "test-key")
     monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
     monkeypatch.setenv(
         "HINDSIGHT_ENGINE_STOCKFISH", str(tmp_path / "no-such-stockfish")
@@ -89,7 +89,7 @@ def test_plain_number_without_player_exits_2(
     capsys: pytest.CaptureFixture,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
+    monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "test-key")
     assert cli.main([str(PGN), "7"]) == 2
     out, logs = capsys.readouterr().out, caplog.text
     assert out == ""
@@ -105,7 +105,16 @@ def test_missing_key_exits_2(
     assert cli.main([str(PGN), "7"]) == 2
     out, logs = capsys.readouterr().out, caplog.text
     assert out == ""
-    assert "OLLAMA_API_KEY" in logs
+    assert "HINDSIGHT_LLM_API_KEY is not set" in logs
+
+
+def test_empty_key_counts_as_missing(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
+    monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "")
+    assert cli.main([str(PGN), "7"]) == 2
+    assert "HINDSIGHT_LLM_API_KEY is not set" in caplog.text
 
 
 def test_bad_config_exits_2(
@@ -113,7 +122,7 @@ def test_bad_config_exits_2(
 ) -> None:
     config = tmp_path / "c.json"
     config.write_text(json.dumps({"colour": "black"}))
-    monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
+    monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "test-key")
     assert cli.main([str(PGN), "7", "--config", str(config)]) == 2
     assert "unknown keys colour" in caplog.text
 
@@ -195,12 +204,12 @@ def run_cli(
         return FunctionModel(reply, model_name="scripted")
 
     monkeypatch.setattr(run, "make_model", make_model)
-    monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
+    monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "test-key")
     monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
     monkeypatch.setenv("HINDSIGHT_ENGINE_DEPTH", "8")
     monkeypatch.setenv("HINDSIGHT_EXPLAIN_ATTEMPTS", attempts)
     monkeypatch.setenv("HINDSIGHT_ENGINE_STOCKFISH", STOCKFISH or "stockfish")
-    monkeypatch.setenv("HINDSIGHT_EXPLAIN_TRACE_DIR", str(tmp_path / "traces"))
+    monkeypatch.setenv("HINDSIGHT_TRACES", str(tmp_path / "traces"))
     monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", str(tmp_path / "cache.json"))
     return cli.main([str(pgn), move, *extra])
 

@@ -1,5 +1,6 @@
 import json
 import os
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -31,9 +32,11 @@ def test_defaults(tmp_path: Path) -> None:
     config = Config.load(write(tmp_path, {"llm": LLM}))
     assert config.player is None
     assert config.games == Path("data/games")
+    assert config.traces == Path("data/explain/traces")
+    assert config.llm.api_key is None
     assert config.engine == EngineSettings()
     assert config.explain == ExplainSettings()
-    assert config.llm == LlmSettings("m", "http://x/v1")
+    assert config.llm == LlmSettings(model="m", base_url="http://x/v1")
 
 
 def test_json_file_sets_values_in_every_section(tmp_path: Path) -> None:
@@ -52,7 +55,7 @@ def test_json_file_sets_values_in_every_section(tmp_path: Path) -> None:
     assert config.player == "me"
     assert config.games == Path("g")
     assert config.engine == EngineSettings(depth=9, cache=Path("c.json"))
-    assert config.llm == LlmSettings("m", "http://x/v1", timeout=5)
+    assert config.llm == LlmSettings(model="m", base_url="http://x/v1", timeout=5)
     assert config.explain == ExplainSettings(attempts=2)
 
 
@@ -98,11 +101,14 @@ def test_top_level_env_vars(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     path = write(tmp_path, {"player": "json", "llm": LLM})
     monkeypatch.setenv("HINDSIGHT_PLAYER", "env")
     monkeypatch.setenv("HINDSIGHT_GAMES", "x")
+    monkeypatch.setenv("HINDSIGHT_TRACES", "t")
     config = Config.load(path)
     assert config.player == "env"
     assert config.games == Path("x")
-    monkeypatch.setenv("HINDSIGHT_PLAYER", "none")
-    assert Config.load(path).player is None
+    assert config.traces == Path("t")
+    for value in ("", "none", "NULL"):
+        monkeypatch.setenv("HINDSIGHT_PLAYER", value)
+        assert Config.load(path).player is None
 
 
 def test_llm_section_is_required(tmp_path: Path) -> None:
@@ -120,7 +126,9 @@ def test_llm_fields_can_come_from_env(
 ) -> None:
     monkeypatch.setenv("HINDSIGHT_LLM_MODEL", "m")
     monkeypatch.setenv("HINDSIGHT_LLM_BASE_URL", "http://x/v1")
-    assert Config.load(write(tmp_path, {})).llm == LlmSettings("m", "http://x/v1")
+    assert Config.load(write(tmp_path, {})).llm == LlmSettings(
+        model="m", base_url="http://x/v1"
+    )
 
 
 @pytest.mark.parametrize(
@@ -204,3 +212,41 @@ def test_missing_explicit_path_fails(tmp_path: Path) -> None:
 def test_non_object_file_fails(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="not a JSON object"):
         Config.load(write(tmp_path, [1]))
+
+
+KEY = "sk-very-secret"
+
+
+@pytest.mark.parametrize("from_env", [False, True])
+def test_loaded_config_does_not_show_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, from_env: bool
+) -> None:
+    llm = LLM if from_env else {**LLM, "api_key": KEY}
+    if from_env:
+        monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", KEY)
+    config = Config.load(write(tmp_path, {"llm": llm}))
+    assert config.llm.api_key.get_secret_value() == KEY
+    assert KEY not in f"{config} {config!r} {config.model_dump()}"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"llm": {"api_key": KEY}},
+        {"llm": {**LLM, "api_key": KEY, "timeout": "x"}},
+        {"llm": {**LLM, "api_key": KEY, "colour": 1}},
+        {"llm": {**LLM, "api_key": [KEY]}},
+        {"llm": [{"api_key": KEY}]},
+        {"llm": KEY},
+        {"llm": {**LLM, "api_key": KEY}, "engine": {"depth": 0}},
+    ],
+)
+def test_errors_do_not_leak_the_key(tmp_path: Path, data: dict) -> None:
+    with pytest.raises(ConfigError) as error:
+        Config.load(write(tmp_path, data))
+    assert KEY not in "".join(traceback.format_exception(error.value))
+
+
+def test_private_keys_are_unknown(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="unknown keys _env_prefix"):
+        Config.load(write(tmp_path, {"_env_prefix": "X_", "llm": LLM}))

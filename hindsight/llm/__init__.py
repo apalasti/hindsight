@@ -1,9 +1,9 @@
 """LLM plumbing: the chat model, and the loop of model requests and tool calls."""
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from typing import Any
 
+from pydantic import SecretStr
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
     ModelMessage,
@@ -17,14 +17,16 @@ from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.usage import RunUsage, UsageLimits
 
+from hindsight.settings import Int, Settings
 
-@dataclass(frozen=True)
-class LlmSettings:
+
+class LlmSettings(Settings):
     model: str
     base_url: str
     reasoning_effort: str = "high"
-    max_tokens: int = 32000
-    timeout: int = 900
+    max_tokens: Int = 32000
+    timeout: Int = 900
+    api_key: SecretStr | None = None
 
 
 def make_model(settings: LlmSettings, key: str) -> Model:

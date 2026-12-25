@@ -12,8 +12,10 @@ from typing import Self
 
 import chess
 import chess.engine
+from pydantic import Field
 
 from hindsight.analysis.game import San
+from hindsight.settings import Int, Settings
 
 CLAMP = 1000
 MATE_CP = 2000
@@ -22,11 +24,10 @@ JUDGE_LINES = 3
 log = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class EngineSettings:
+class EngineSettings(Settings):
     stockfish: str = "stockfish"
-    depth: int = 18
-    threads: int = 2
+    depth: Int = Field(18, ge=1)
+    threads: Int = 2
     cache: Path = Path("data/explain/engine-cache.json")
 
 
@@ -83,7 +84,7 @@ def _read_cache(path: Path) -> dict:
 class Engine:
     """Thread-safe Stockfish with a disk cache keyed by FEN, depth and multipv."""
 
-    def __init__(self, settings: EngineSettings = EngineSettings()) -> None:
+    def __init__(self, settings: EngineSettings = EngineSettings()) -> None:  # noqa: B008
         self._settings = settings
         self.depth = settings.depth
         self._lock = threading.Lock()

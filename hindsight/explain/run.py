@@ -44,9 +44,9 @@ class Outcome:
 
 def explain_move(game: Game, ply: int, config: Config) -> Outcome:
     """Ask the model about the game move at `ply` until an answer parses."""
-    key = os.environ.get("OLLAMA_API_KEY")
+    key = config.llm.api_key
     if not key:
-        raise SetupError("OLLAMA_API_KEY is not set")
+        raise SetupError("HINDSIGHT_LLM_API_KEY is not set")
     try:
         engine = Engine(config.engine)
         engine.lines(game.at(ply), 1)
@@ -61,7 +61,7 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
         except Exception as e:  # onnxruntime raises its own types (NoSuchFile derives from Exception, not OSError)
             raise SetupError(f"cannot load the Maia model {MODEL}: {e}") from e
         path = (
-            config.explain.trace_dir
+            config.traces
             / game.id
             / str(ply)
             / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
@@ -80,7 +80,7 @@ def explain_move(game: Game, ply: int, config: Config) -> Outcome:
         log.info("trace: %s", path)
 
         model = InstrumentedModel(
-            make_model(config.llm, key),
+            make_model(config.llm, key.get_secret_value()),
             InstrumentationSettings(
                 tracer_provider=provider, include_content=True, version=6
             ),
