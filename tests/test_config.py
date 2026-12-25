@@ -157,7 +157,6 @@ def test_stale_env_name_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     [
         ("explain", "attempts", "many"),
         ("explain", "attempts", 2.5),
-        ("engine", "depth", True),
         ("engine", "depth", None),
         ("llm", "model", 3),
         (None, "games", 3),

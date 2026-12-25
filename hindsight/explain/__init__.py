@@ -1,10 +1,10 @@
 """Explain one chess move with a model and tools."""
 
-from pydantic import Field
-
-from hindsight.settings import Int, Settings
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class ExplainSettings(Settings):
-    attempts: Int = Field(4, ge=1)
-    max_tool_calls: Int = Field(24, ge=1)
+class ExplainSettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    attempts: int = Field(4, ge=1)
+    max_tool_calls: int = Field(24, ge=1)

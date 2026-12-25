@@ -12,10 +12,9 @@ from typing import Self
 
 import chess
 import chess.engine
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from hindsight.analysis.game import San
-from hindsight.settings import Int, Settings
 
 CLAMP = 1000
 MATE_CP = 2000
@@ -24,10 +23,12 @@ JUDGE_LINES = 3
 log = logging.getLogger(__name__)
 
 
-class EngineSettings(Settings):
+class EngineSettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
     stockfish: str = "stockfish"
-    depth: Int = Field(18, ge=1)
-    threads: Int = 2
+    depth: int = Field(18, ge=1)
+    threads: int = 2
     cache: Path = Path("data/explain/engine-cache.json")
 
 
