@@ -49,3 +49,7 @@ mlflow:
     done
     echo "the MLflow server or the trace watcher exited" >&2
     exit 1
+
+# Explain the moves of config/evaluation.json as the MLflow run NAME (needs `just mlflow`)
+evaluate NAME *ARGS:
+    uv run --group evaluation python -m scripts.evaluate "{{NAME}}" {{ARGS}}
