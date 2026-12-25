@@ -50,7 +50,7 @@ def main(game_id: str) -> int:
             [
                 sys.executable,
                 "-m",
-                "hindsight.explain",
+                "hindsight.cli",
                 str(pgn),
                 text,
                 "--out",

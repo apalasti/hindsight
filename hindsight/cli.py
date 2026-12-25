@@ -1,4 +1,4 @@
-"""Command line: python -m hindsight.explain PGN MOVE [--config PATH] [--out FILE]."""
+"""Command line: python -m hindsight.cli PGN MOVE [--config PATH] [--out FILE]."""
 
 import argparse
 import json
@@ -13,13 +13,13 @@ from hindsight.config import Config, ConfigError
 from hindsight.explain.run import explain_move, write_explanation
 from hindsight.explain.setup import SetupError, load_maia, trace_file
 
-log = logging.getLogger("hindsight.explain")
+log = logging.getLogger("hindsight.cli")
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI and return the exit code."""
     parser = argparse.ArgumentParser(
-        prog="python -m hindsight.explain", description="Explain one move of a game."
+        prog="python -m hindsight.cli", description="Explain one move of a game."
     )
     parser.add_argument("pgn", help="PGN file")
     parser.add_argument(

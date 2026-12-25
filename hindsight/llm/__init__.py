@@ -3,6 +3,7 @@
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from opentelemetry.sdk.trace import TracerProvider
 from pydantic import BaseModel, ConfigDict, SecretStr
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
@@ -13,6 +14,7 @@ from pydantic_ai.messages import (
     ToolCallPart,
 )
 from pydantic_ai.models import Model
+from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.usage import RunUsage, UsageLimits
@@ -38,6 +40,16 @@ def make_model(settings: LlmSettings, key: str) -> Model:
             openai_reasoning_effort=settings.reasoning_effort,  # ty: ignore[invalid-argument-type]
             max_tokens=settings.max_tokens,
             timeout=settings.timeout,
+        ),
+    )
+
+
+def instrument(model: Model, provider: TracerProvider) -> Model:
+    """The model, with its requests and tool calls recorded as spans of the provider."""
+    return InstrumentedModel(
+        model,
+        InstrumentationSettings(
+            tracer_provider=provider, include_content=True, version=6
         ),
     )
 

@@ -19,6 +19,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "import-linter>=2.18",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
     "ty>=1.5.0",
@@ -26,6 +27,51 @@ dev = [
 evaluation = [
     "mlflow==3.19.0",
 ]
+
+[tool.importlinter]
+root_packages = ["hindsight", "scripts", "tests"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "uses hierarchy"
+type = "layers"
+containers = ["hindsight"]
+exhaustive = true
+layers = ["api | cli", "config", "explain | moments", "llm | analysis"]
+
+[[tool.importlinter.contracts]]
+name = "inside analysis"
+type = "layers"
+containers = ["hindsight.analysis"]
+exhaustive = true
+layers = ["engine | maia", "game"]
+
+[[tool.importlinter.contracts]]
+name = "inside explain"
+type = "layers"
+containers = ["hindsight.explain"]
+exhaustive = true
+layers = ["run", "setup | prompt | parse | tools", "contract"]
+
+[[tool.importlinter.contracts]]
+name = "inside api"
+type = "layers"
+containers = ["hindsight.api"]
+exhaustive = true
+layers = ["app", "explain", "review | feedback"]
+
+[[tool.importlinter.contracts]]
+name = "hindsight does not use scripts or tests"
+type = "forbidden"
+source_modules = ["hindsight"]
+forbidden_modules = ["scripts", "tests"]
+
+[[tool.importlinter.contracts]]
+name = "only llm uses pydantic_ai"
+type = "protected"
+protected_modules = ["pydantic_ai"]
+# tests script the model with pydantic_ai's FunctionModel
+allowed_importers = ["hindsight.llm", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

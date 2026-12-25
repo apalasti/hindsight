@@ -8,11 +8,10 @@ from pathlib import Path
 
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
-from pydantic_ai.models import Model
 
 from hindsight.analysis.game import Game
 from hindsight.analysis.maia import MODEL, Maia
-from hindsight.llm import LlmSettings, make_model
+from hindsight.llm import LlmSettings, Model, make_model
 
 log = logging.getLogger("hindsight.explain")
 

@@ -18,7 +18,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-import hindsight.explain.__main__ as cli
+from hindsight import cli
 from hindsight.analysis.game import Game
 from hindsight.analysis.maia import MODEL, Maia
 from hindsight.explain import prompt, setup

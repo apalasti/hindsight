@@ -13,8 +13,6 @@ from typing import Any
 import chess.engine
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import Status, StatusCode
-from pydantic_ai.messages import ModelMessage
-from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
 from hindsight import llm
 from hindsight.analysis.engine import Engine
@@ -24,7 +22,7 @@ from hindsight.explain import ExplainSettings, prompt, tools
 from hindsight.explain.contract import By, Draft, Explanation
 from hindsight.explain.parse import ParseError, parse
 from hindsight.explain.setup import SetupError, chat_model
-from hindsight.llm import LlmSettings
+from hindsight.llm import LlmSettings, Model, ModelMessage
 
 log = logging.getLogger("hindsight.explain")
 
@@ -51,12 +49,6 @@ def explain_move(
     except (OSError, ValueError, chess.engine.EngineError) as e:
         raise SetupError(f"cannot start stockfish {engine.stockfish!r}: {e}") from e
 
-    instrumented = InstrumentedModel(
-        model,
-        InstrumentationSettings(
-            tracer_provider=provider, include_content=True, version=6
-        ),
-    )
     messages = [
         llm.system(prompt.instructions()),
         llm.user(prompt.task(game, ply)),
@@ -66,7 +58,7 @@ def explain_move(
             game,
             ply,
             settings,
-            instrumented,
+            llm.instrument(model, provider),
             messages,
             [
                 tools.stockfish(game, ply, engine),
@@ -107,7 +99,7 @@ async def explain(
     game: Game,
     ply: int,
     settings: ExplainSettings,
-    model: InstrumentedModel,
+    model: Model,
     messages: list[ModelMessage],
     tools: list[Callable[..., Any]],
     depth: int,
@@ -133,7 +125,7 @@ async def explain(
 
 
 async def attempts(
-    model: InstrumentedModel,
+    model: Model,
     messages: list[ModelMessage],
     tools: list[Callable[..., Any]],
     attempts: int,

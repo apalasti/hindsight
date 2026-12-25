@@ -17,3 +17,9 @@ repos:
         language: system
         types_or: [python, pyi, toml]
         pass_filenames: false
+      - id: import-linter
+        name: import-linter
+        entry: uv run lint-imports
+        language: system
+        files: (\.py|^pyproject\.toml)$
+        pass_filenames: false
