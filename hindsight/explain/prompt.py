@@ -2,7 +2,7 @@
 
 import json
 
-from hindsight.analysis.game import Game
+from hindsight.analysis.game import Color, Game
 from hindsight.explain.contract import Draft
 
 
@@ -21,7 +21,7 @@ def task(game: Game, ply: int) -> str:
     mover = game.color(ply)
     player = game.player_color(game.player)
 
-    def side(color: str) -> str:
+    def side(color: Color) -> str:
         who = "the Player" if color == player else "the opponent"
         elo = game.elo(color)
         rating = f"rated {elo}" if elo is not None else "rating unknown"

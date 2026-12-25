@@ -35,7 +35,7 @@ def make_model(settings: LlmSettings, key: str) -> Model:
         settings.model,
         provider=OllamaProvider(base_url=settings.base_url, api_key=key),
         settings=OpenAIChatModelSettings(
-            openai_reasoning_effort=settings.reasoning_effort,  # type: ignore[typeddict-item]
+            openai_reasoning_effort=settings.reasoning_effort,  # ty: ignore[invalid-argument-type]
             max_tokens=settings.max_tokens,
             timeout=settings.timeout,
         ),

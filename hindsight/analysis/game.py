@@ -11,7 +11,9 @@ from urllib.parse import urlparse
 import chess
 import chess.pgn
 
-RESULTS = ("1-0", "0-1", "1/2-1/2")
+Result = Literal["1-0", "0-1", "1/2-1/2", "*"]
+
+RESULTS: tuple[Result, ...] = ("1-0", "0-1", "1/2-1/2")
 UNKNOWN_DATE = "????.??.??"
 NO_TIME_CONTROL = "-"
 
@@ -60,7 +62,7 @@ class Game:
     url: str | None = None
     time_control: str = NO_TIME_CONTROL
     date: str = UNKNOWN_DATE
-    result: str = "*"
+    result: Result = "*"
 
     @classmethod
     def from_pgn(cls, path: str, player: str | None = None) -> Game:
@@ -162,7 +164,7 @@ class Game:
             f"player {player!r} is neither White ({self.white}) nor Black ({self.black})"
         )
 
-    def mover(self, ply: int) -> str:
+    def mover(self, ply: int) -> Literal["player", "opponent"]:
         """Return player or opponent for the move at ply."""
         return (
             "player"

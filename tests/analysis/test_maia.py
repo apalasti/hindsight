@@ -1,6 +1,7 @@
 import chess
 import pytest
 
+from hindsight.analysis.game import San
 from hindsight.analysis.maia import MODEL, Maia
 
 pytestmark = pytest.mark.skipif(
@@ -42,8 +43,8 @@ def test_matches_torch_maia3_for_black_to_move(maia: Maia) -> None:
     assert set(probs) == {board.san(m) for m in board.legal_moves}
     assert sum(probs.values()) == pytest.approx(1)
     assert list(probs)[:3] == ["d6", "Nc6", "c6"]
-    assert probs["d6"] == pytest.approx(0.247416, abs=1e-4)
-    assert probs["Nc6"] == pytest.approx(0.180117, abs=1e-4)
+    assert probs[San("d6")] == pytest.approx(0.247416, abs=1e-4)
+    assert probs[San("Nc6")] == pytest.approx(0.180117, abs=1e-4)
 
 
 def test_most_likely_move_comes_first(maia: Maia) -> None:

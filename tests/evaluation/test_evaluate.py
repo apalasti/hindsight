@@ -141,11 +141,12 @@ def mlflow_uri(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]
     monkeypatch.delenv("MLFLOW_EXPERIMENT_ID", raising=False)
     monkeypatch.chdir(tmp_path)
     mlflow = pytest.importorskip("mlflow")
+    fluent = pytest.importorskip("mlflow.tracking.fluent")
     yield f"sqlite:///{tmp_path / 'mlflow.db'}"
     mlflow.tracing.reset()
-    mlflow.set_tracking_uri(None)
+    mlflow.set_tracking_uri(None)  # ty: ignore[invalid-argument-type]
     # set_experiment also remembers the id in this module and in the environment
-    monkeypatch.setattr(mlflow.tracking.fluent, "_active_experiment_id", None)
+    monkeypatch.setattr(fluent, "_active_experiment_id", None)
     os.environ.pop("MLFLOW_EXPERIMENT_ID", None)
 
 

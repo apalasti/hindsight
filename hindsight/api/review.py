@@ -1,16 +1,16 @@
 """The review endpoint's data: one game folder read into a Review."""
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
 
-from hindsight.analysis.game import Color, Game
+from hindsight.analysis.game import Color, Game, Result
 from hindsight.explain.contract import Explanation
 
-Result = Literal["1-0", "0-1", "1/2-1/2", "*"]
 Kind = Literal["miss", "blunder", "mistake", "tricky"]
 
 
@@ -144,7 +144,7 @@ def load_moments(path: Path, id: str, explained: set[int]) -> list[Moment]:
 
 
 def check_explanation(
-    explanation: Explanation, id: str, ply: int, sans: list[str]
+    explanation: Explanation, id: str, ply: int, sans: Sequence[str]
 ) -> None:
     """Raise MismatchError unless the Explanation is for the game id and the game move at ply."""
     if explanation.game != id:

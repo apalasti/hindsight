@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal, TypedDict
 
 from hindsight.analysis.engine import Engine
-from hindsight.analysis.game import Game, San
+from hindsight.analysis.game import Color, Game, San
 from hindsight.analysis.maia import Maia
 
 Kind = Literal["miss", "blunder", "mistake", "tricky"]
@@ -42,6 +42,7 @@ def pick_moments(game: Game, engine: Engine, maia: Maia) -> list[Moment]:
     """Moments of the Player's moves, at most CAP, sorted by ply."""
     if game.white_elo is None or game.black_elo is None:
         raise ValueError("both ratings are needed in the PGN to pick Moments")
+    ratings: dict[Color, int] = {"white": game.white_elo, "black": game.black_elo}
 
     drops = [
         engine.judge(game.at(ply), game.played(ply)).drop
@@ -51,7 +52,7 @@ def pick_moments(game: Game, engine: Engine, maia: Maia) -> list[Moment]:
     for ply in range(len(game.moves)):
         if game.mover(ply) != "player":
             continue
-        candidate, odds = _classify(game, engine, maia, drops, ply)
+        candidate, odds = _classify(game, engine, maia, ratings, drops, ply)
         log.debug(
             "ply %d: drop %.1f, trap odds %s, %s",
             ply,
@@ -74,7 +75,12 @@ def pick_moments(game: Game, engine: Engine, maia: Maia) -> list[Moment]:
 
 
 def _classify(
-    game: Game, engine: Engine, maia: Maia, drops: list[float], ply: int
+    game: Game,
+    engine: Engine,
+    maia: Maia,
+    ratings: dict[Color, int],
+    drops: list[float],
+    ply: int,
 ) -> tuple[_Candidate | None, float | None]:
     drop = drops[ply]
     if ply >= 1 and drops[ply - 1] >= MISS_OPPONENT_DROP and drop >= MISTAKE:
@@ -85,7 +91,7 @@ def _classify(
         return _Candidate(ply, "mistake", drop), None
     if drop >= TRICKY_DROP:
         return None, None
-    odds, dropping = _trap_odds(game, engine, maia, ply)
+    odds, dropping = _trap_odds(game, engine, maia, ratings, ply)
     if odds < TRAP_ODDS:
         return None, odds
     reply = game.played(ply + 1) if ply + 1 < len(game.moves) else None
@@ -93,14 +99,14 @@ def _classify(
 
 
 def _trap_odds(
-    game: Game, engine: Engine, maia: Maia, ply: int
+    game: Game, engine: Engine, maia: Maia, ratings: dict[Color, int], ply: int
 ) -> tuple[float, set[San]]:
     after = game.at(ply + 1)
     if after.is_game_over():
         return 0.0, set()
     player_color = game.color(ply)
     opponent_color = "black" if player_color == "white" else "white"
-    probs = maia.probabilities(after, game.elo(opponent_color), game.elo(player_color))
+    probs = maia.probabilities(after, ratings[opponent_color], ratings[player_color])
 
     odds, mass, dropping = 0.0, 0.0, set()
     for san, prob in probs.items():

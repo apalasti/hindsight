@@ -224,6 +224,7 @@ def test_loaded_config_does_not_show_the_key(
     if from_env:
         monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", KEY)
     config = Config.load(write(tmp_path, {"llm": llm}))
+    assert config.llm.api_key is not None
     assert config.llm.api_key.get_secret_value() == KEY
     assert KEY not in f"{config} {config!r} {config.model_dump()}"
 

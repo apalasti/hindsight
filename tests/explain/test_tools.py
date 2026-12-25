@@ -142,11 +142,15 @@ def test_the_three_tools_have_names_signatures_and_docstrings(game: Game) -> Non
         pass
 
     found = [
-        tools.stockfish(game, PLY, Unused()),  # type: ignore[arg-type]
-        tools.maia(game, PLY, Unused()),  # type: ignore[arg-type]
+        tools.stockfish(game, PLY, Unused()),  # ty: ignore[invalid-argument-type]
+        tools.maia(game, PLY, Unused()),  # ty: ignore[invalid-argument-type]
         tools.view_board(game, PLY),
     ]
-    assert [t.__name__ for t in found] == ["stockfish", "maia", "view_board"]
+    assert [t.__name__ for t in found if inspect.isfunction(t)] == [
+        "stockfish",
+        "maia",
+        "view_board",
+    ]
     for t in found:
         assert list(inspect.signature(t).parameters) == ["path"]
         assert t.__doc__
@@ -167,7 +171,10 @@ def test_view_board_and_its_illegal_path(game: Game) -> None:
 def test_stockfish_tool(game: Game, tmp_path: Path) -> None:
     with Engine(
         EngineSettings(
-            stockfish=STOCKFISH, depth=8, threads=1, cache=tmp_path / "c.json"
+            stockfish=STOCKFISH or "stockfish",
+            depth=8,
+            threads=1,
+            cache=tmp_path / "c.json",
         )
     ) as engine:
         stockfish = tools.stockfish(game, PLY, engine)

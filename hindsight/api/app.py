@@ -2,7 +2,7 @@
 
 import logging
 import threading
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
 from functools import cache
 from typing import Annotated, Any
@@ -36,7 +36,7 @@ from hindsight.explain.setup import SetupError, load_maia, trace_file
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Load the config from .env, config/hindsight.json and the environment."""
     load_dotenv()
     logging.basicConfig(

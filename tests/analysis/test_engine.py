@@ -29,7 +29,9 @@ def test_lines_and_cache(tmp_path: Path) -> None:
     cache = tmp_path / "sub" / "engine.json"
     board = chess.Board()
     with Engine(
-        EngineSettings(stockfish=STOCKFISH, depth=8, threads=1, cache=cache)
+        EngineSettings(
+            stockfish=STOCKFISH or "stockfish", depth=8, threads=1, cache=cache
+        )
     ) as engine:
         lines = engine.lines(board, 3)
     assert len(lines) == 3
@@ -71,7 +73,9 @@ def test_corrupt_cache_gets_new_entries(tmp_path: Path) -> None:
     cache = tmp_path / "engine.json"
     cache.write_text("{not json")
     with Engine(
-        EngineSettings(stockfish=STOCKFISH, depth=8, threads=1, cache=cache)
+        EngineSettings(
+            stockfish=STOCKFISH or "stockfish", depth=8, threads=1, cache=cache
+        )
     ) as engine:
         lines = engine.lines(chess.Board(), 1)
     assert len(json.loads(cache.read_text())) == 1
@@ -88,7 +92,10 @@ def test_mate_line(tmp_path: Path) -> None:
     board = chess.Board("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")
     with Engine(
         EngineSettings(
-            stockfish=STOCKFISH, depth=8, threads=1, cache=tmp_path / "c.json"
+            stockfish=STOCKFISH or "stockfish",
+            depth=8,
+            threads=1,
+            cache=tmp_path / "c.json",
         )
     ) as engine:
         line = engine.lines(board, 1)[0]
@@ -102,7 +109,10 @@ def test_judge(tmp_path: Path) -> None:
     board = chess.Board("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")
     with Engine(
         EngineSettings(
-            stockfish=STOCKFISH, depth=8, threads=1, cache=tmp_path / "c.json"
+            stockfish=STOCKFISH or "stockfish",
+            depth=8,
+            threads=1,
+            cache=tmp_path / "c.json",
         )
     ) as engine:
         best = engine.judge(board, San("Ra8#"))
@@ -121,7 +131,10 @@ def test_judge_rejects_moves_that_are_not_legal(tmp_path: Path) -> None:
     board = chess.Board("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")
     with Engine(
         EngineSettings(
-            stockfish=STOCKFISH, depth=8, threads=1, cache=tmp_path / "c.json"
+            stockfish=STOCKFISH or "stockfish",
+            depth=8,
+            threads=1,
+            cache=tmp_path / "c.json",
         )
     ) as engine:
         for bad in ("Qd4", "--", "0000", "Rb8", "nonsense"):
@@ -136,7 +149,10 @@ def test_judge_best_is_the_first_of_three_lines(tmp_path: Path) -> None:
     board = chess.Board("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")
     with Engine(
         EngineSettings(
-            stockfish=STOCKFISH, depth=8, threads=1, cache=tmp_path / "c.json"
+            stockfish=STOCKFISH or "stockfish",
+            depth=8,
+            threads=1,
+            cache=tmp_path / "c.json",
         )
     ) as engine:
         judgement = engine.judge(board, San("Kf1"))

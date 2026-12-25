@@ -1,7 +1,7 @@
 """Create what explain_move depends on."""
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,7 +36,7 @@ def load_maia() -> Maia:
 
 
 @contextmanager
-def trace_file(traces: Path, game: Game, ply: int) -> Iterator[TracerProvider]:
+def trace_file(traces: Path, game: Game, ply: int) -> Generator[TracerProvider]:
     """A TracerProvider that writes its spans to a new trace file."""
     path = traces / game.id / str(ply) / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)

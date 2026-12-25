@@ -79,7 +79,7 @@ class Maia:
             "self_elo": np.array([self_elo], dtype=np.int64),
             "oppo_elo": np.array([oppo_elo], dtype=np.int64),
         }
-        logits = self._session.run(None, feed)[0][0]
+        logits = np.asarray(self._session.run(None, feed)[0])[0]
         moves = list(board.legal_moves)
         z = np.array([logits[_index(m, board.turn)] for m in moves], dtype=np.float64)
         z = np.exp(z - z.max())
