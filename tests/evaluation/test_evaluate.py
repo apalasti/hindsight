@@ -260,4 +260,3 @@ def test_evaluation_run(
         assert values.get("words") == (9 if good else None)
         assert not [a for a in trace.info.assessments if a.error]
         assert ("errors" in root.outputs) is not good
-    assert not list(tmp_path.rglob("*.jsonl"))

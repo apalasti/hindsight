@@ -133,4 +133,4 @@ def explain_endpoint(
         return JSONResponse(
             {"detail": str(error), "errors": error.errors}, status_code=502
         )
-    return explanation.model_dump()
+    return explanation

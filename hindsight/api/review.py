@@ -3,7 +3,7 @@
 import re
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
@@ -23,8 +23,6 @@ class BrokenFileError(Exception):
 
     def __init__(self, file: str, reason: str) -> None:
         super().__init__(f"{file}: {reason}")
-        self.file = file
-        self.reason = reason
 
 
 class MismatchError(Exception):
@@ -67,7 +65,7 @@ class Moment(Camel):
 class Review(Camel):
     game: ReviewGame
     moments: list[Moment]
-    explanations: list[dict[str, Any]]
+    explanations: list[Explanation]
 
 
 def game_folder(games: Path, id: str) -> Path:
@@ -108,7 +106,7 @@ def load_review(games: Path, id: str, player: str | None) -> Review:
             moves=moves,
         ),
         moments=load_moments(
-            games / id / "moments.json", id, {e["ply"] for e in explanations}
+            games / id / "moments.json", id, {e.ply for e in explanations}
         ),
         explanations=explanations,
     )
@@ -165,7 +163,7 @@ def is_writer_temp(name: str) -> bool:
     return name.startswith(".") and name.endswith(".tmp")
 
 
-def load_explanations(folder: Path, id: str, game: Game) -> list[dict[str, Any]]:
+def load_explanations(folder: Path, id: str, game: Game) -> list[Explanation]:
     """Read explanations/<ply>.json, sorted by ply."""
     if not folder.is_dir():
         return []
@@ -189,4 +187,4 @@ def load_explanations(folder: Path, id: str, game: Game) -> list[dict[str, Any]]
         except MismatchError as error:
             raise BrokenFileError(file, str(error)) from None
         found.append(explanation)
-    return [e.model_dump() for e in sorted(found, key=lambda e: e.ply)]
+    return sorted(found, key=lambda e: e.ply)

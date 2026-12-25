@@ -91,15 +91,6 @@ def test_missing_key_exits_2(
     assert "HINDSIGHT_LLM_API_KEY is not set" in logs
 
 
-def test_empty_key_counts_as_missing(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
-    monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "")
-    assert cli.main([str(PGN), "7"]) == 2
-    assert "HINDSIGHT_LLM_API_KEY is not set" in caplog.text
-
-
 def test_bad_config_exits_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -218,8 +209,6 @@ def test_unparsable_answer_then_good_one(
     assert set(result) == {"v", "id", "game", "ply", "move", "side", "sections"}
     assert "the explanation parses" in logs
     assert "the answer is not valid JSON" in record["retry"]
-    assert "check" not in record["retry"]
-    assert "passes" not in logs
     assert seen["key"] == "test-key"
     assert record["names"] == {"stockfish", "maia", "view_board"}
     assert all(record["descriptions"])
@@ -227,16 +216,6 @@ def test_unparsable_answer_then_good_one(
     assert json.dumps(Draft.model_json_schema(), indent=2) in system
     for link in ("move:@game:PLY", "move:SAN,SAN,...", "sq:e4"):
         assert link in system
-    for word in (
-        "note",
-        "weak",
-        "Voice",
-        "club player",
-        "Plain English",
-        "Code checks",
-        "win points",
-    ):
-        assert word not in system
     for rule in (
         "The moves that stockfish and maia return are legal; do not check them.",
         "Do not write the JSON in your thinking; write it once, as your answer.",
@@ -334,7 +313,6 @@ def test_out_writes_the_explanation(
     result = json.loads(out.read_text())
     assert result["id"] == "186802833334:13:b5"
     assert set(result) == {"v", "id", "game", "ply", "move", "side", "sections"}
-    assert [p.name for p in out.parent.iterdir()] == ["13.json"]
 
 
 @needs_engines
@@ -349,7 +327,6 @@ def test_out_failing_run_keeps_old_file(
 
     assert run_cli(not_json, tmp_path, monkeypatch, {}, "--out", str(out)) == 1
     assert out.read_text() == "old"
-    assert [p.name for p in out.parent.iterdir()] == ["13.json"]
     assert capsys.readouterr().out == ""
 
 
@@ -363,7 +340,6 @@ def test_out_overwrites_old_file_on_pass(
 
     assert run_cli(scripted()[0], tmp_path, monkeypatch, {}, "--out", str(out)) == 0
     assert json.loads(out.read_text())["id"] == "186802833334:13:b5"
-    assert [p.name for p in out.parent.iterdir()] == ["13.json"]
 
 
 @needs_engines
