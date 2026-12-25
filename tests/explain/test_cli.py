@@ -21,7 +21,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 import hindsight.explain.__main__ as cli
 from hindsight.analysis.game import Game
 from hindsight.analysis.maia import MODEL, Maia
-from hindsight.explain import prompt, run
+from hindsight.explain import prompt, setup
 from hindsight.explain.contract import Draft
 from hindsight.llm import LlmSettings
 
@@ -77,6 +77,8 @@ def test_stockfish_start_failure_exits_2(
         "HINDSIGHT_ENGINE_STOCKFISH", str(tmp_path / "no-such-stockfish")
     )
     monkeypatch.setenv("HINDSIGHT_ENGINE_CACHE", str(tmp_path / "cache.json"))
+    monkeypatch.setenv("HINDSIGHT_TRACES", str(tmp_path / "traces"))
+    monkeypatch.setattr(cli, "load_maia", lambda: None)
     assert cli.main([str(PGN), "7"]) == 2
     out, logs = capsys.readouterr().out, caplog.text
     assert out == ""
@@ -203,7 +205,7 @@ def run_cli(
         seen["key"] = key
         return FunctionModel(reply, model_name="scripted")
 
-    monkeypatch.setattr(run, "make_model", make_model)
+    monkeypatch.setattr(setup, "make_model", make_model)
     monkeypatch.setenv("HINDSIGHT_LLM_API_KEY", "test-key")
     monkeypatch.setenv("HINDSIGHT_PLAYER", "palastiandras")
     monkeypatch.setenv("HINDSIGHT_ENGINE_DEPTH", "8")
@@ -429,7 +431,7 @@ def test_maia_load_failure_exits_2(
     capsys: pytest.CaptureFixture,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setattr(run, "Maia", lambda: Maia(tmp_path / "missing.onnx"))
+    monkeypatch.setattr(setup, "Maia", lambda: Maia(tmp_path / "missing.onnx"))
     assert run_cli(not_json, tmp_path, monkeypatch, {}) == 2
     assert capsys.readouterr().out == ""
     assert "cannot load the Maia model" in caplog.text

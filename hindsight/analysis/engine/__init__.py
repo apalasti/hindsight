@@ -87,6 +87,7 @@ class Engine:
     def __init__(self, settings: EngineSettings = EngineSettings()) -> None:  # noqa: B008
         self._settings = settings
         self.depth = settings.depth
+        self.stockfish = settings.stockfish
         self._lock = threading.Lock()
         self._engine: chess.engine.SimpleEngine | None = None
         self._cache: dict = _read_cache(settings.cache)

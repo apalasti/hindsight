@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 
 from hindsight.analysis.game import Game
 from hindsight.api.app import ExplainFn, app, get_config, get_explainer
-from hindsight.config import Config
 from hindsight.explain.run import Outcome
 from tests.configs import make_config
 
@@ -38,7 +37,7 @@ def games(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def make_client(games: Path) -> Callable[[str | None], TestClient]:
-    def explain(game: Game, ply: int, config: Config) -> Outcome:
+    def explain(game: Game, ply: int) -> Outcome:
         raise AssertionError("explain is not part of the review endpoint")
 
     def make(player: str | None = "palastiandras") -> TestClient:

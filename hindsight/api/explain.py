@@ -9,19 +9,17 @@ from hindsight.api.review import (
     explanations_folder,
     load_game,
 )
-from hindsight.config import Config
 from hindsight.explain.contract import Explanation
-from hindsight.explain.run import Outcome, SetupError, write_explanation
+from hindsight.explain.run import Outcome, write_explanation
 
 __all__ = [
     "ExplainFailedError",
     "ExplainFn",
     "NotAGameMoveError",
-    "SetupError",
     "explain_game_move",
 ]
 
-type ExplainFn = Callable[[Game, int, Config], Outcome]
+type ExplainFn = Callable[[Game, int], Outcome]
 
 
 class NotAGameMoveError(Exception):
@@ -37,17 +35,17 @@ class ExplainFailedError(Exception):
 
 
 def explain_game_move(
-    folder: Path, id: str, ply: int, config: Config, explain: ExplainFn
+    folder: Path, id: str, ply: int, player: str | None, explain: ExplainFn
 ) -> Explanation:
     """Explain the move at ply, write explanations/<ply>.json and return the Explanation.
 
     Raise BrokenFileError, NotAGameMoveError, SetupError, ExplainFailedError or MismatchError.
     """
-    game, _ = load_game(folder, id, config.player)
+    game, _ = load_game(folder, id, player)
     sans = game.sans()
     if ply not in range(len(sans)):
         raise NotAGameMoveError(f"ply {ply} is not a game move")
-    outcome = explain(game, ply, config)
+    outcome = explain(game, ply)
     explanation = outcome.explanation
     if explanation is None:
         raise ExplainFailedError(outcome.errors)

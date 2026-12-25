@@ -7,9 +7,11 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
 from hindsight.config import Config, ConfigError
-from hindsight.explain.run import SetupError, explain_move, write_explanation
+from hindsight.explain.run import explain_move, write_explanation
+from hindsight.explain.setup import SetupError, chat_model, load_maia, trace_file
 
 log = logging.getLogger("hindsight.explain")
 
@@ -53,16 +55,21 @@ def main(argv: list[str] | None = None) -> int:
         game.id,
     )
     try:
-        outcome = explain_move(game, ply, config)
+        model = chat_model(config.llm)
+        with Engine(config.engine) as engine:
+            maia = load_maia()
+            with trace_file(config.traces, game, ply) as provider:
+                outcome = explain_move(
+                    game, ply, config.explain, model, engine, maia, provider
+                )
     except SetupError as e:
         log.error("%s", e)
         return 2
 
     if outcome.explanation is None:
         log.warning(
-            "no attempt parses; %s (trace: %s); errors:",
+            "no attempt parses; %s; errors:",
             "nothing written" if args.out else "nothing printed",
-            outcome.trace,
         )
         for error in outcome.errors:
             log.warning("  %s", error)
