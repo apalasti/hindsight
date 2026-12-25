@@ -12,8 +12,9 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.maia import MODEL, Maia
-from hindsight.explain import ExplainSettings, prompt
+from hindsight.explain import ExplainSettings, prompt, setup
 from hindsight.explain.setup import SetupError
+from hindsight.llm import LlmSettings
 from scripts import evaluate
 from tests.configs import make_config
 from tests.explain.test_cli import OUTPUT, PGN, user_texts
@@ -163,6 +164,7 @@ def test_evaluation_run(
     tmp_path: Path,
     games: Path,
     mlflow_uri: str,
+    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     import mlflow
@@ -181,19 +183,21 @@ def test_evaluation_run(
 
     autolog_off: set[bool] = set()
 
-    def make_model() -> FunctionModel:
+    def make_model(settings: LlmSettings, key: str) -> FunctionModel:
         autolog_off.update(
             autologging_is_disabled(name) for name in ("openai", "pydantic_ai")
         )
         return FunctionModel(reply, model_name="scripted")
 
+    monkeypatch.setattr(setup, "make_model", make_model)
+    scripted = LlmSettings(model="scripted", base_url="http://x/v1", api_key="k")
+    config = config.model_copy(update={"llm": scripted})
     with Engine(config.engine) as engine:
         experiment, parsed = evaluate.evaluate(
             "first",
             moves,
             path,
             config,
-            make_model,
             engine,
             cast(Maia, None),
             mlflow_uri,

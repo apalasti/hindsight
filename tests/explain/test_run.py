@@ -12,8 +12,9 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from hindsight.analysis.engine import Engine, EngineSettings
 from hindsight.analysis.game import Game
 from hindsight.analysis.maia import Maia
-from hindsight.explain import ExplainSettings
+from hindsight.explain import ExplainSettings, setup
 from hindsight.explain.run import explain_move
+from hindsight.llm import LlmSettings
 from tests.explain.test_cli import OUTPUT, PGN, STOCKFISH
 
 pytestmark = pytest.mark.skipif(
@@ -25,7 +26,12 @@ def good(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
     return ModelResponse(parts=[TextPart(json.dumps(OUTPUT))])
 
 
-def test_explain_move_uses_the_given_provider(tmp_path: Path) -> None:
+def test_explain_move_uses_the_given_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        setup, "make_model", lambda *_: FunctionModel(good, model_name="scripted")
+    )
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
@@ -40,7 +46,7 @@ def test_explain_move_uses_the_given_provider(tmp_path: Path) -> None:
             game,
             13,
             ExplainSettings(),
-            FunctionModel(good, model_name="scripted"),
+            LlmSettings(model="scripted", base_url="http://x/v1", api_key="k"),
             engine,
             cast(Maia, None),
             provider,

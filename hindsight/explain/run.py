@@ -14,7 +14,6 @@ import chess.engine
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import Status, StatusCode
 from pydantic_ai.messages import ModelMessage
-from pydantic_ai.models import Model
 from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
 from hindsight import llm
@@ -24,7 +23,8 @@ from hindsight.analysis.maia import Maia
 from hindsight.explain import ExplainSettings, prompt, tools
 from hindsight.explain.contract import By, Draft, Explanation
 from hindsight.explain.parse import ParseError, parse
-from hindsight.explain.setup import SetupError
+from hindsight.explain.setup import SetupError, chat_model
+from hindsight.llm import LlmSettings
 
 log = logging.getLogger("hindsight.explain")
 
@@ -39,12 +39,13 @@ def explain_move(
     game: Game,
     ply: int,
     settings: ExplainSettings,
-    model: Model,
+    llm_settings: LlmSettings,
     engine: Engine,
     maia: Maia,
     provider: TracerProvider,
 ) -> Outcome:
     """Ask the model about the game move at `ply` until an answer parses."""
+    model = chat_model(llm_settings)
     try:
         engine.lines(game.at(ply), 1)
     except (OSError, ValueError, chess.engine.EngineError) as e:

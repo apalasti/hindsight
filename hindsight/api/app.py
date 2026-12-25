@@ -11,7 +11,6 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from pydantic_ai.models import Model
 
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
@@ -33,7 +32,7 @@ from hindsight.api.review import (
 )
 from hindsight.config import Config
 from hindsight.explain.run import Outcome, explain_move
-from hindsight.explain.setup import SetupError, chat_model, load_maia, trace_file
+from hindsight.explain.setup import SetupError, load_maia, trace_file
 
 
 @asynccontextmanager
@@ -52,10 +51,6 @@ def get_config(request: Request) -> Config:
 
 
 type ConfigDep = Annotated[Config, Depends(get_config)]
-
-
-def get_model(config: ConfigDep) -> Model:
-    return chat_model(config.llm)
 
 
 def get_engine(config: ConfigDep) -> Iterator[Engine]:
@@ -77,18 +72,15 @@ def get_maia() -> Maia:
         return _cached_maia()
 
 
-type ModelDep = Annotated[Model, Depends(get_model)]
 type EngineDep = Annotated[Engine, Depends(get_engine)]
 type MaiaDep = Annotated[Maia, Depends(get_maia)]
 
 
-def get_explainer(
-    config: ConfigDep, model: ModelDep, engine: EngineDep, maia: MaiaDep
-) -> ExplainFn:
+def get_explainer(config: ConfigDep, engine: EngineDep, maia: MaiaDep) -> ExplainFn:
     def explain(game: Game, ply: int) -> Outcome:
         with trace_file(config.traces, game, ply) as provider:
             return explain_move(
-                game, ply, config.explain, model, engine, maia, provider
+                game, ply, config.explain, config.llm, engine, maia, provider
             )
 
     return explain

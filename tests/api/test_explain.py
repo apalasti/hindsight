@@ -154,7 +154,14 @@ def test_an_overridden_explainer_creates_no_engine_and_no_maia(
     assert response.status_code == 200
 
 
-def test_500_when_a_dependency_cannot_be_set_up(games: Path) -> None:
+def test_500_when_a_dependency_cannot_be_set_up(
+    games: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken() -> None:
+        raise SetupError("cannot load the Maia model")
+
+    monkeypatch.setattr(api, "load_maia", broken)
+    api._cached_maia.cache_clear()
     config = make_config(games=games)
     app.dependency_overrides[get_config] = lambda: config
     client = TestClient(app, raise_server_exceptions=False)
@@ -162,7 +169,7 @@ def test_500_when_a_dependency_cannot_be_set_up(games: Path) -> None:
     response = client.post("/api/games/186802833334/explain", json={"ply": 21})
 
     assert response.status_code == 500
-    assert response.json() == {"detail": "HINDSIGHT_LLM_API_KEY is not set"}
+    assert response.json() == {"detail": "cannot load the Maia model"}
 
 
 def test_404_for_an_unknown_game_creates_no_trace_file(

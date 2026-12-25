@@ -8,8 +8,6 @@ import json
 import logging
 import os
 import urllib.request
-from collections.abc import Callable
-from functools import partial
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any
@@ -18,7 +16,6 @@ import chess.engine
 from dotenv import load_dotenv
 from opentelemetry.sdk.trace import Span, SpanProcessor
 from pydantic import BaseModel, ConfigDict, TypeAdapter
-from pydantic_ai.models import Model
 
 from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
@@ -122,7 +119,6 @@ def evaluate(
     moves: Moves,
     moves_file: Path,
     config: Config,
-    make_model: Callable[[], Model],
     engine: Engine,
     maia: Maia,
     tracking_uri: str,
@@ -158,12 +154,11 @@ def evaluate(
         mlflow.update_current_trace(session_id=f"{game}:{ply}")
         # MLflow skips the scorers of a row that raises
         try:
-            # not shared: a model's HTTP client is bound to one event loop, and each row has its own
             outcome = explain_move(
                 games[game],
                 ply,
                 config.explain,
-                make_model(),
+                config.llm,
                 engine,
                 maia,
                 provider,
@@ -203,7 +198,7 @@ def evaluate(
         mlflow.log_text(prompt.instructions(), "instructions.txt")
         mlflow.log_params(
             {
-                "model": make_model().model_name,
+                "model": config.llm.model,
                 "depth": engine.depth,
                 "attempts": config.explain.attempts,
                 "moves": moves_file.name,
@@ -251,7 +246,6 @@ def main(argv: list[str] | None = None) -> int:
             moves,
             args.moves,
             config,
-            partial(chat_model, config.llm),
             engine,
             maia,
             url,

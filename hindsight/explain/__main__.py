@@ -11,7 +11,7 @@ from hindsight.analysis.engine import Engine
 from hindsight.analysis.game import Game
 from hindsight.config import Config, ConfigError
 from hindsight.explain.run import explain_move, write_explanation
-from hindsight.explain.setup import SetupError, chat_model, load_maia, trace_file
+from hindsight.explain.setup import SetupError, load_maia, trace_file
 
 log = logging.getLogger("hindsight.explain")
 
@@ -55,12 +55,11 @@ def main(argv: list[str] | None = None) -> int:
         game.id,
     )
     try:
-        model = chat_model(config.llm)
         with Engine(config.engine) as engine:
             maia = load_maia()
             with trace_file(config.traces, game, ply) as provider:
                 outcome = explain_move(
-                    game, ply, config.explain, model, engine, maia, provider
+                    game, ply, config.explain, config.llm, engine, maia, provider
                 )
     except SetupError as e:
         log.error("%s", e)
