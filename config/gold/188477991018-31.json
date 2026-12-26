@@ -1,0 +1,85 @@
+{
+  "sections": [
+    {
+      "id": "cheapest-answer",
+      "heading": "A threat that a pawn can stop",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "[16...Qh4](move:Qh4) is a good move. It threatens mate on [h2](sq:h2). But one pawn move is enough to stop it, and [17.g3](move:Qh4,g3) even attacks your queen. So you must spend your next move on saving it, and then White is free to bring out a piece.\n\nGo back one move. Is there a threat that no pawn can stop? White's queen has just landed on [c6](sq:c6), and [16...Be4](move:Be4) attacks it. Nothing can step in between, so the queen itself must answer."
+        }
+      ]
+    },
+    {
+      "id": "queen-must-run",
+      "heading": "Can the queen just take it?",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "The bishop looks free. But on [e4](sq:e4) the queen would face your rook on [e8](sq:e8), with only your other bishop in between. And that bishop can leave with check: [17...Bxh2+](move:Be4,Qxe4,Bxh2+). White must answer the check, and then your rook takes the queen."
+        },
+        {
+          "type": "line",
+          "id": "queen-takes",
+          "label": "The queen takes the bishop",
+          "moves": [
+            {
+              "san": "Be4"
+            },
+            {
+              "san": "Qxe4"
+            },
+            {
+              "san": "Bxh2+"
+            },
+            {
+              "san": "Kxh2"
+            },
+            {
+              "san": "Rxe4"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "So the queen must run, and now *you* have the free move. If it runs to [c4](sq:c4), for example, [17...Bd3](move:Be4,Qc4,Bd3) attacks the queen and the rook on [f1](sq:f1) together. Your queen guards the bishop, so White saves the queen and you win the rook for a bishop."
+        },
+        {
+          "type": "line",
+          "id": "fork",
+          "label": "The queen runs to c4",
+          "moves": [
+            {
+              "san": "Be4"
+            },
+            {
+              "san": "Qc4"
+            },
+            {
+              "san": "Bd3"
+            },
+            {
+              "san": "Qg4"
+            },
+            {
+              "san": "Bxf1"
+            },
+            {
+              "san": "Kxf1"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Both moves make a threat. The difference is who must move a queen next: you after [17.g3](move:Qh4,g3), White after [16...Be4](move:Be4). So before you play a threat, look for its cheapest answer."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "188477991018:31:Qh4",
+  "game": "188477991018",
+  "ply": 31,
+  "move": "Qh4",
+  "side": "player"
+}

@@ -1,0 +1,84 @@
+{
+  "sections": [
+    {
+      "id": "one-pawn",
+      "heading": "One pawn between the two kings",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Your king on [g8](sq:g8) and White's king on [g1](sq:g1) stand on the same file, with only your pawn on [g6](sq:g6) between them. That pawn is also the only piece that can take the rook on [f5](sq:f5), and if you do not take, you stay a knight down for a pawn. So [20...gxf5](move:gxf5) is forced, and the file opens with White to move.\n\nThe check [21.Qg3+](move:gxf5,Qg3+) alone does no harm: you step off the file with [21...Kh8](move:gxf5,Qg3+,Kh8). But with a white bishop on [h6](sq:h6), that same step would allow mate on [g7](sq:g7). So the move to fear is [21.Bh6](move:gxf5,Bh6). It also attacks your rook, but if you save the rook, your king is still on the file when the check comes. Blocking with [22...Bg5](move:gxf5,Bh6,Re8,Qg3+,Bg5) loses the bishop, and stepping off is now too late:"
+        },
+        {
+          "type": "line",
+          "id": "rook-first",
+          "label": "You save the rook, and White uses the file",
+          "moves": [
+            {
+              "san": "gxf5"
+            },
+            {
+              "san": "Bh6"
+            },
+            {
+              "san": "Re8"
+            },
+            {
+              "san": "Qg3+"
+            },
+            {
+              "san": "Kh8"
+            },
+            {
+              "san": "Qg7#"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "step-off",
+      "heading": "Step off the file first",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "So move the king before the check: [21...Kh8](move:gxf5,Bh6,Kh8). Now [g8](sq:g8) is free for your rook, and [22.Qg3](move:gxf5,Bh6,Kh8,Qg3) runs into [22...Rg8](move:gxf5,Bh6,Kh8,Qg3,Rg8), which pins the queen to White's king. White does better to take the rook at once, and the material ends up level:"
+        },
+        {
+          "type": "line",
+          "id": "king-first",
+          "label": "You move the king, and the material is level",
+          "moves": [
+            {
+              "san": "gxf5"
+            },
+            {
+              "san": "Bh6"
+            },
+            {
+              "san": "Kh8"
+            },
+            {
+              "san": "Bxf8"
+            },
+            {
+              "san": "Qxf8"
+            },
+            {
+              "san": "Qxf5"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "When a capture opens a file with both kings on it, step off before the check comes, and your rook can use the file."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "190161173200:39:gxf5",
+  "game": "190161173200",
+  "ply": 39,
+  "move": "gxf5",
+  "side": "player"
+}

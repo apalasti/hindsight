@@ -1,0 +1,61 @@
+{
+  "sections": [
+    {
+      "id": "where",
+      "heading": "A safe square between two weak pawns",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "[14.Qc4](move:@game:26) attacks your bishop on [c5](sq:c5), and nothing protects it. You can protect it with [14...Rxe5](move:Rxe5), which is also good, or you can move it. It is safe on [b6](sq:b6), and on [d4](sq:d4) too, because your queen protects it there. So compare what it attacks from each square."
+        },
+        {
+          "type": "text",
+          "text": "White has two weak pawns: nothing protects [e5](sq:e5), and only the bishop on [c1](sq:c1) protects [b2](sq:b2). Both are on one diagonal, and [d4](sq:d4) is between them. So from [d4](sq:d4) your bishop attacks both, and from [b6](sq:b6) it attacks neither."
+        },
+        {
+          "type": "text",
+          "text": "After [14...Bb6](move:Bb6), White can simply protect [e5](sq:e5) with [15.Bf4](move:Bb6,Bf4). But after [14...Bd4](move:Bd4), the same [15.Bf4](move:Bd4,Bf4) leaves [b2](sq:b2) alone. So [15...Bxb2](move:Bd4,Bf4,Bxb2) takes that pawn and attacks the rook on [a1](sq:a1), which has no square to go to. White loses the rook for a bishop."
+        },
+        {
+          "type": "line",
+          "id": "bf4",
+          "label": "One bishop cannot protect both pawns",
+          "moves": [
+            {
+              "san": "Bd4"
+            },
+            {
+              "san": "Bf4"
+            },
+            {
+              "san": "Bxb2"
+            },
+            {
+              "san": "Nd2"
+            },
+            {
+              "san": "Bxa1"
+            },
+            {
+              "san": "Rxa1"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "If [15.c3](move:Bd4,c3) chases your bishop, it leaves by taking a pawn: [15...Bxe5](move:Bd4,c3,Bxe5). White does better with [15.Nc3](move:Bd4,Nc3), which blocks the way to [b2](sq:b2), or [15.Qxc6](move:Bd4,Qxc6), which takes a pawn. But neither protects [e5](sq:e5), so [15...Bxe5](move:Bd4,Qxc6,Bxe5) follows again. You get only a pawn, not a rook, so [14...Bd4](move:Bd4) is a good move, not a win."
+        },
+        {
+          "type": "text",
+          "text": "When your piece is attacked, look for a protected square from which it attacks something."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "188477991018:27:Bd4",
+  "game": "188477991018",
+  "ply": 27,
+  "move": "Bd4",
+  "side": "player"
+}

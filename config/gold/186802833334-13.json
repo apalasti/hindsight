@@ -1,0 +1,62 @@
+{
+  "sections": [
+    {
+      "id": "where-can-it-go",
+      "heading": "Where can White's queen go?",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "White's queen has just come out to [f3](sq:f3). Suppose your bishop on [c8](sq:c8) could attack it from [g4](sq:g4). There it would also cover [e2](sq:e2), [d1](sq:d1), [f5](sq:f5) and [h3](sq:h3). Your bishop on [c5](sq:c5) covers [e3](sq:e3), and your pawn on [e5](sq:e5) covers [f4](sq:f4). That leaves one free square, [g3](sq:g3). The queen could also take your bishop, because White's bishop on [h4](sq:h4) pins the knight that guards [g4](sq:g4)."
+        }
+      ]
+    },
+    {
+      "id": "close-the-exits",
+      "heading": "One pawn move closes both exits",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "[7...g5](move:g5) blocks the pin and attacks that bishop. Its only retreat is [g3](sq:g3), the queen's last free square.\n\nNow only your d-pawn keeps your bishop from [g4](sq:g4). [8...d5](move:g5,Bg3,d5) moves it and also hits the bishop on [c4](sq:c4). After the natural [9.exd5](move:g5,Bg3,d5,exd5), [9...Bg4](move:g5,Bg3,d5,exd5,Bg4) traps the queen. Your knight, now free, covers the empty [e4](sq:e4) and takes back on [g4](sq:g4)."
+        },
+        {
+          "type": "line",
+          "id": "no-way-out",
+          "label": "The queen has no way out",
+          "moves": [
+            {
+              "san": "g5"
+            },
+            {
+              "san": "Bg3"
+            },
+            {
+              "san": "d5"
+            },
+            {
+              "san": "exd5"
+            },
+            {
+              "san": "Bg4"
+            },
+            {
+              "san": "Qxg4"
+            },
+            {
+              "san": "Nxg4"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "White can save the queen with [9.Bxe5](move:g5,Bg3,d5,Bxe5), which reopens [g3](sq:g3). But [9...Ng4](move:g5,Bg3,d5,Bxe5,Ng4) leaves both white bishops attacked, and [10.Bg3 dxc4](move:g5,Bg3,d5,Bxe5,Ng4,Bg3,dxc4) wins one.\n\n[7...b5](move:b5) keeps the game level, but it chases the [c4](sq:c4) bishop away too early. After [8.Bb3](move:b5,Bb3), [...d5](move:b5,Bb3,g5,Bg3,d5) no longer hits it, so White has time to guard [g4](sq:g4) with [h3](move:b5,Bb3,g5,Bg3,d5,h3).\n\nThe trap was hard to see, because your d-pawn still hid the attacker. But you can count a queen's exits before your attacker is ready."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "186802833334:13:b5",
+  "game": "186802833334",
+  "ply": 13,
+  "move": "b5",
+  "side": "player"
+}

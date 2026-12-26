@@ -1,0 +1,59 @@
+{
+  "sections": [
+    {
+      "id": "block",
+      "heading": "The bishop takes the block",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "[8.Qb3](move:@game:14) put the queen behind the bishop on [c4](sq:c4), and both now aim at [f7](sq:f7). [8...d5](move:d5) closes that diagonal and even attacks the bishop.\n\nBut the bishop can take the pawn: [9.Bxd5](move:d5,Bxd5). The pawn on [e4](sq:e4) guards it there, so your queen cannot take back. Now the bishop aims at [f7](sq:f7) again, the queen is still behind it, and your pawn is gone."
+        }
+      ]
+    },
+    {
+      "id": "attackers",
+      "heading": "Hit the attackers instead",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "The block left both attackers in place. So go back a move and look at them: one knight move hits both, [8...Na5](move:Na5).\n\nWhite can still take with check, [9.Bxf7+](move:Na5,Bxf7+), and the queen guards the bishop, so your king steps to [f8](move:Na5,Bxf7+,Kf8). But now your king attacks the bishop and your knight the queen. [10.Qd5](move:Na5,Bxf7+,Kf8,Qd5) seems to save both, but [10...c6](move:Na5,Bxf7+,Kf8,Qd5,c6) [11.Qh5](move:Na5,Bxf7+,Kf8,Qd5,c6,Qh5) [Nf6](move:Na5,Bxf7+,Kf8,Qd5,c6,Qh5,Nf6) chases the queen away from the bishop. So White does better to give up the bishop and take your knight:"
+        },
+        {
+          "type": "line",
+          "id": "bishop-for-knight",
+          "label": "The bishop for your knight",
+          "moves": [
+            {
+              "san": "Na5"
+            },
+            {
+              "san": "Bxf7+"
+            },
+            {
+              "san": "Kf8"
+            },
+            {
+              "san": "Qa4"
+            },
+            {
+              "san": "Kxf7"
+            },
+            {
+              "san": "Qxa5"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "You have lost only the [f7](sq:f7) pawn, and you were a pawn ahead, so material is level. Play the same moves after [8...d5 9.Bxd5](move:d5,Bxd5), and you reach [the same position](move:d5,Bxd5,Na5,Bxf7+,Kf8,Qa4,Kxf7,Qxa5) without your d-pawn.\n\nWhen two pieces line up against one point, look for a move that hits them before you put something in their way."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "99425558235:15:d5",
+  "game": "99425558235",
+  "ply": 15,
+  "move": "d5",
+  "side": "player"
+}

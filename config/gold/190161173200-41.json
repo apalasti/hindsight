@@ -1,0 +1,81 @@
+{
+  "sections": [
+    {
+      "id": "square",
+      "heading": "White needs one square",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Look at [h6](sq:h6). White's bishop on [c1](sq:c1) has a clear road to it, and none of your pieces guards it. From there the bishop would attack your rook on [f8](sq:f8) and also cover [g7](sq:g7), next to your king.\n\nAfter a slow move like [21...a6](move:a6), White plays [22.Bh6](move:a6,Bh6). If the rook stays, the bishop takes it, and your extra material is gone. If the rook runs, White's queen checks on [g4](move:a6,Bh6,Re8,Qg4+), because you have no g-pawn. A block on [g5](move:a6,Bh6,Re8,Qg4+,Bg5) loses your bishop, and if your king steps to [h8](sq:h8), the queen mates on [g7](sq:g7)."
+        },
+        {
+          "type": "line",
+          "id": "rook-runs",
+          "label": "The rook runs, and the queen mates",
+          "moves": [
+            {
+              "san": "a6"
+            },
+            {
+              "san": "Bh6"
+            },
+            {
+              "san": "Re8"
+            },
+            {
+              "san": "Qg4+"
+            },
+            {
+              "san": "Kh8"
+            },
+            {
+              "san": "Qg7#"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guard",
+      "heading": "A guard from far away",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "So you need an answer to [22.Bh6](move:a6,Bh6). One answer is to guard [h6](sq:h6), even from far away. The sixth rank is empty, so from [b6](sq:b6) your queen sees all the way across. After [21...Qb6](move:Qb6), [22.Bh6](move:Qb6,Bh6) simply loses the bishop. White's queen can still check, but without the bishop there is no mate behind it."
+        },
+        {
+          "type": "line",
+          "id": "queen-takes",
+          "label": "The same attack, without the bishop",
+          "moves": [
+            {
+              "san": "Qb6"
+            },
+            {
+              "san": "Bh6"
+            },
+            {
+              "san": "Qxh6"
+            },
+            {
+              "san": "Qg4+"
+            },
+            {
+              "san": "Kh8"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "[21...Kh8](move:Kh8) is another answer, and somewhat better, because it also gives your rook the open g-file. After [22.Bh6](move:Kh8,Bh6) the rook escapes to [g8](move:Kh8,Bh6,Rg8+) with check.\n\nBut the far guard is easy to miss. When you know which square an attacker needs, follow every open line from it to the far end."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "190161173200:41:Qb6",
+  "game": "190161173200",
+  "ply": 41,
+  "move": "Qb6",
+  "side": "player"
+}

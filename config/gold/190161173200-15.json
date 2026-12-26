@@ -1,0 +1,91 @@
+{
+  "sections": [
+    {
+      "id": "catch",
+      "heading": "An even trade that costs a second move",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Your knight on [d5](sq:d5) is attacked twice, and only the pawn on [e6](sq:e6) guards it, because your own bishop on [d7](sq:d7) blocks your queen. So White threatens to take twice on [d5](sq:d5) and win a pawn. [8...Nxc3](move:Nxc3) stops that: a knight for a knight, and nothing is left on [d5](sq:d5) to take."
+        },
+        {
+          "type": "text",
+          "text": "But look at what takes back. After [9.bxc3](move:Nxc3,bxc3) the pawn attacks your bishop on [b4](sq:b4), and the knight on [e2](sq:e2) guards the pawn. So you must spend your next move on the bishop, and White gets a free move for an attack. [10.Nf4](move:Nxc3,bxc3,Be7,Nf4) lets the queen out to [g4](sq:g4), and when the knight reaches [h5](sq:h5), the threat is [Qxg7 mate](move:Nxc3,bxc3,Be7,Nf4,O-O,Qg4,c5,Nh5,a6,Qxg7#)."
+        },
+        {
+          "type": "line",
+          "id": "free-move",
+          "label": "White uses the free move to threaten mate",
+          "moves": [
+            {
+              "san": "Nxc3"
+            },
+            {
+              "san": "bxc3"
+            },
+            {
+              "san": "Be7"
+            },
+            {
+              "san": "Nf4"
+            },
+            {
+              "san": "O-O"
+            },
+            {
+              "san": "Qg4"
+            },
+            {
+              "san": "c5"
+            },
+            {
+              "san": "Nh5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "better",
+      "heading": "Let White start the trade",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Go back to the position before the trade. After [8...Bc6](move:Bc6) the bishop guards [d5](sq:d5) and no longer blocks the queen. So if White takes twice, you take back twice, and no pawn is lost. This trade happens on [d5](sq:d5), so no pawn lands on [c3](sq:c3) with an attack on your bishop. If White wants to attack it, that now costs White a move, such as [9.a3](move:Bc6,a3)."
+        },
+        {
+          "type": "line",
+          "id": "even-trade",
+          "label": "White starts, and you take back",
+          "moves": [
+            {
+              "san": "Bc6"
+            },
+            {
+              "san": "Nxd5"
+            },
+            {
+              "san": "Bxd5"
+            },
+            {
+              "san": "Bxd5"
+            },
+            {
+              "san": "Qxd5"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Before you trade, look at what will take back, and ask what it will attack from its new square."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "190161173200:15:Nxc3",
+  "game": "190161173200",
+  "ply": 15,
+  "move": "Nxc3",
+  "side": "player"
+}

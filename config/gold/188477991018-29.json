@@ -1,0 +1,85 @@
+{
+  "sections": [
+    {
+      "id": "fork",
+      "heading": "What did White's pawn stop guarding?",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "White's pawn on [c3](sq:c3) attacks your bishop, so the bishop has to move. But that pawn [came from c2](move:@game:28), where it guarded [d3](sq:d3). And [d3](sq:d3) lies between White's queen on [c4](sq:c4) and rook on [f1](sq:f1), so your other bishop, on [f5](sq:f5), could now go there and attack both."
+        },
+        {
+          "type": "text",
+          "text": "Only White's queen could still take that bishop, and White would lose the queen for it if your own queen on [d8](sq:d8) protected [d3](sq:d3). The one piece in the way is the bishop on [d4](sq:d4), which has to move anyway. So after [15...Bxe5](move:Bxe5) you threaten the fork. White's queen can still walk away in time, for example with [16.Qxc6](move:Bxe5,Qxc6). But if White just develops, you win a rook for a bishop:"
+        },
+        {
+          "type": "line",
+          "id": "fork-line",
+          "label": "The fork on d3",
+          "moves": [
+            {
+              "san": "Bxe5"
+            },
+            {
+              "san": "Be3"
+            },
+            {
+              "san": "Bd3"
+            },
+            {
+              "san": "Qa4"
+            },
+            {
+              "san": "Bxf1"
+            },
+            {
+              "san": "Kxf1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pawn",
+      "heading": "Why take the pawn, and not just retreat?",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "[15...Bb6](move:Bb6) clears your queen's path to [d3](sq:d3) too. But then the rook sidesteps the fork with [16.Re1](move:Bb6,Re1), where the pawn on [e5](sq:e5) shields it from your rook on [e8](sq:e8). [15...Bxe5](move:Bxe5) removes that shield. After the same [16.Re1](move:Bxe5,Re1), only your own bishop stands between the rooks, and it can leave with check:"
+        },
+        {
+          "type": "line",
+          "id": "escape-line",
+          "label": "The same escape now loses the rook",
+          "moves": [
+            {
+              "san": "Bxe5"
+            },
+            {
+              "san": "Re1"
+            },
+            {
+              "san": "Bxh2+"
+            },
+            {
+              "san": "Kxh2"
+            },
+            {
+              "san": "Rxe1"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "When a pawn attacks your piece, look at what it stopped guarding before you decide where the piece goes."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "188477991018:29:Bxe5",
+  "game": "188477991018",
+  "ply": 29,
+  "move": "Bxe5",
+  "side": "player"
+}

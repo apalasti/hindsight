@@ -1,0 +1,93 @@
+{
+  "sections": [
+    {
+      "id": "pawn-on-f2",
+      "heading": "What did the pawn hold shut?",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "From [f2](sq:f2) the pawn closed the line from your queen on [h4](sq:h4) to [e1](sq:e1). [17.f4](move:f4) stops your mate on [h2](sq:h2) and attacks your bishop, but it opens that line.\n\nFirst save the bishop. [17...Bxf4](move:f4,Bxf4) loses it for a pawn, because after [18.Bxf4](move:f4,Bxf4,Bxf4) the rook on [f1](sq:f1) guards [f4](sq:f4). So step back with [17...Bd6](move:f4,Bd6), which also opens the e-file for your rook.\n\nNow your other bishop has two threats: on [e4](sq:e4) it hits the queen and [g2](sq:g2), on [d3](sq:d3) the rook. The natural [18.Nd2](move:f4,Bd6,Nd2) guards [e4](sq:e4), so play [18...Bd3](move:f4,Bd6,Nd2,Bd3).\n\nWhite has several replies, but [19.Rd1](move:f4,Bd6,Nd2,Bd3,Rd1) shows best what the empty [f2](sq:f2) costs. The rook steps away and still guards [e1](sq:e1). But your rook and queen both attack it, so [19...Re1+](move:f4,Bd6,Nd2,Bd3,Rd1,Re1+) works. If White takes, your queen takes back with check and mates on [f1](sq:f1) next. If the knight blocks on [f1](sq:f1), take the rook on [d1](sq:d1). Then even after [21.Qxa8+ Kg7](move:f4,Bd6,Nd2,Bd3,Rd1,Re1+,Nf1,Rxd1,Qxa8+,Kg7) you still threaten mate on [f1](sq:f1)."
+        },
+        {
+          "type": "line",
+          "id": "queen-reaches-e1",
+          "label": "The queen reaches e1",
+          "moves": [
+            {
+              "san": "f4"
+            },
+            {
+              "san": "Bd6"
+            },
+            {
+              "san": "Nd2"
+            },
+            {
+              "san": "Bd3"
+            },
+            {
+              "san": "Rd1"
+            },
+            {
+              "san": "Re1+"
+            },
+            {
+              "san": "Rxe1"
+            },
+            {
+              "san": "Qxe1+"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pawn-at-home",
+      "heading": "The same moves with the pawn at home",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "[17.h3](move:h3) also stops the mate, but the pawn on [f2](sq:f2) still shuts the line. So the same [19...Re1+](move:h3,Bd6,Nd2,Bd3,Rd1,Re1+) just loses a rook."
+        },
+        {
+          "type": "line",
+          "id": "pawn-blocks",
+          "label": "The pawn blocks the queen",
+          "moves": [
+            {
+              "san": "h3"
+            },
+            {
+              "san": "Bd6"
+            },
+            {
+              "san": "Nd2"
+            },
+            {
+              "san": "Bd3"
+            },
+            {
+              "san": "Rd1"
+            },
+            {
+              "san": "Re1+"
+            },
+            {
+              "san": "Rxe1"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "When a pawn beside a king moves, ask which line it was closing, and which of your pieces stands on it."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "188477991018:32:f4",
+  "game": "188477991018",
+  "ply": 32,
+  "move": "f4",
+  "side": "opponent"
+}

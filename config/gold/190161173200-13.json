@@ -1,0 +1,91 @@
+{
+  "sections": [
+    {
+      "id": "blocked",
+      "heading": "Your queen was looking through [d7](sq:d7)",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Your queen on [d8](sq:d8) guards the knight on [d5](sq:d5) from a distance, through the empty squares [d7](sq:d7) and [d6](sq:d6). You need that guard, because White attacks the knight twice, from [c3](sq:c3) and [c4](sq:c4), and your only other guard is the pawn on [e6](sq:e6). [7...Bd7](move:Bd7) puts the bishop in the queen's way, so now the pawn is alone.\n\nWhite can't use this yet, because your bishop on [b4](sq:b4) pins the [c3](sq:c3) knight to the king. But when White [castles](move:Bd7,O-O), the pin is gone and that knight can take. If you simply castle too, White takes twice on [d5](sq:d5). Your pawn takes back once, your queen can't take back the second time, and you are a pawn down."
+        },
+        {
+          "type": "line",
+          "id": "bishop-on-d7",
+          "label": "Bishop on d7: the queen can't take back",
+          "moves": [
+            {
+              "san": "Bd7"
+            },
+            {
+              "san": "O-O"
+            },
+            {
+              "san": "O-O"
+            },
+            {
+              "san": "Nxd5"
+            },
+            {
+              "san": "exd5"
+            },
+            {
+              "san": "Bxd5"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "You can still save the pawn: after White castles, [8...Bc6](move:Bd7,O-O,Bc6) clears the queen's way in time. But that spends a move on a repair."
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "heading": "Castling keeps [d7](sq:d7) empty",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "If you play [7...O-O](move:O-O) instead, there is nothing to repair. The queen still sees [d5](sq:d5), so you can use your next move for [8...c5](move:O-O,O-O,c5), against White's centre. And now the same two captures cost White a bishop for a pawn."
+        },
+        {
+          "type": "line",
+          "id": "d7-empty",
+          "label": "d7 empty: the queen takes back",
+          "moves": [
+            {
+              "san": "O-O"
+            },
+            {
+              "san": "O-O"
+            },
+            {
+              "san": "c5"
+            },
+            {
+              "san": "Nxd5"
+            },
+            {
+              "san": "exd5"
+            },
+            {
+              "san": "Bxd5"
+            },
+            {
+              "san": "Qxd5"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "So before you put a piece on an empty square, ask which of your own pieces is looking through it."
+        }
+      ]
+    }
+  ],
+  "v": 1,
+  "id": "190161173200:13:Bd7",
+  "game": "190161173200",
+  "ply": 13,
+  "move": "Bd7",
+  "side": "player"
+}
