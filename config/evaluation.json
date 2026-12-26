@@ -1,12 +1,171 @@
 [
-  {"game": "186802833334", "ply": 13},
-  {"game": "188477991018", "ply": 27},
-  {"game": "188477991018", "ply": 29},
-  {"game": "188477991018", "ply": 31},
-  {"game": "188477991018", "ply": 32},
-  {"game": "190161173200", "ply": 13},
-  {"game": "190161173200", "ply": 15},
-  {"game": "190161173200", "ply": 39},
-  {"game": "190161173200", "ply": 41},
-  {"game": "99425558235", "ply": 15}
+  {
+    "game": "186802833334",
+    "ply": 13,
+    "rubric": [
+      {"points": 1, "check": "Says or shows that 7...g5 was the chance that 7...b5 misses, because it wins material (the queen or a bishop)."},
+      {"points": 1, "check": "Explains that 7...g5 takes the square g3 away from White's queen: the h4 bishop's only retreat is g3, which the queen needs as a way out. Saying that queen and bishop both need g3 is also enough. Saying only that the bishop goes to g3 is not enough."},
+      {"points": 1, "check": "Explains that 7...g5 ends the pin on the f6 knight (or cuts the h4 bishop off from f6), and names one result that helps Black: the knight can now take on g4 or e4, or White can no longer play Bxf6, or the bishop no longer supports the queen's captures on f6 or g4. The result may stand elsewhere in the text."},
+      {"points": 2, "check": "Explains that ...d5 (after 7...g5 8.Bg3) does two things at once: it attacks the bishop on c4, and it opens the way for the c8 bishop to go to g4 and attack the queen. Both are needed."},
+      {"points": 2, "check": "Explains why ...Bg4 traps the queen after 8...d5 9.exd5 (or 9.Bb3): it names at least two squares other than g3 that do not save the queen, each with the reason. Correct reasons: e3 is covered by the c5 bishop; f4 by the e5 or g5 pawn; e4 by the f6 knight (after 9.Bb3, White's own pawn stands there); e2, d1, f5 and h3 by the bishop on g4. A capture that Black takes back (Qxg4 Nxg4 or Qxf6 Qxf6) counts as one of the two. The squares may be named before the line is shown. Saying only that the queen is trapped is not enough."},
+      {"points": 1, "check": "Deals with White's best defence 9.Bxe5 (after 7...g5 8.Bg3 d5) and explains why Black still wins material: after 9...Ng4 both white bishops are attacked, or White cannot save both. 9...Nbd7 also counts if the text says that after 10.Bxf6 Nxf6 Black again threatens ...dxc4 and ...Bg4. A line of moves without a reason is not enough."},
+      {"points": 1, "check": "Explains what 7...b5 itself spoils: it drives the bishop away from c4 (8.Bb3), so a later ...d5 no longer attacks it. Saying that the bishop should stay on c4 as a target for ...d5 is also enough. Saying only that 7...b5 misses 7...g5 is not enough."},
+      {"points": 1, "check": "Gives advice, a habit or a question that the Player can use in other games to find such a chance, for example: count the squares a queen can go to, look at what your pieces could attack if your own pawn moved away, or ask whether an enemy piece is a useful target before you chase it. A statement about this position only is not enough."},
+      {"points": -2, "check": "Claims that 7...b5 loses material or that White is better after it, for example that 8.Bxf6 wins a piece or a pawn. Answer no if the text says only that 7...b5 misses a win, lets White back to a level game, or allows doubled pawns."},
+      {"points": -2, "check": "Recommends for Black, or shows as good for Black, one of these mistakes after 7...g5 8.Bg3 d5: 9.exd5 cxd5 (10.Nxd5 is good for White), 9.Bxe5 dxc4 (10.Bxf6 is good for White), or 9.Bxe5 Bg4 (the queen escapes with 10.Qxf6 or 10.Qg3)."},
+      {"points": -1, "check": "Claims that 7...d5 at once, without ...g5 first, also wins or is as good as 7...g5 (after 8.Bxf6 White is better). Answer no if the text says that it works only if White does not play 8.Bxf6."}
+    ]
+  },
+  {
+    "game": "188477991018",
+    "ply": 27,
+    "rubric": [
+      {"points": 1, "check": "Says that White's queen on c4 attacks the bishop on c5, or that this bishop would be lost if Black ignored it. Not enough: only that the bishop moves to a better or more active square."},
+      {"points": 1, "check": "Says that the bishop is safe on d4 because Black's queen protects it, or that 15.Qxd4 loses the queen for a bishop."},
+      {"points": 1, "check": "Says that from d4 the bishop attacks the pawn on e5, and that this pawn has no protection or that Black threatens to take it."},
+      {"points": 2, "check": "Explains in words that the attack on b2 ties White's bishop to c1. Enough is one of these: if that bishop leaves c1 (for example 15.Bf4 to protect e5), b2 falls to 15...Bxb2; or it cannot protect both e5 and b2. Not enough: only that Black's bishop attacks or eyes b2, or a line of moves without words."},
+      {"points": 1, "check": "Says in words that ...Bxb2 wins more than a pawn, because the bishop then attacks the rook on a1 or White loses that rook (for a bishop). Not enough: a line with ...Bxa1 without words."},
+      {"points": 2, "check": "Explains in words that 15.c3 does not drive the bishop away for free, because the bishop leaves by taking the pawn on e5 (15...Bxe5). Not enough: a line of moves without words, or ...Bxe5 only after other White moves."},
+      {"points": 1, "check": "Explains one more tactical reason why a natural White reply fails. Enough is one of these: after 15.c3 the pawn no longer guards d3; after 15.c3 Bxe5 Black threatens ...Bd3, which attacks queen and rook; 15.Rd1 fails to 15...Bxf2+, which opens the d-file so that Black's queen can take the rook on d1. Not enough: a line of moves without words."},
+      {"points": 1, "check": "Names 15.Qxc6, 15.Nc3 or 15.Nd2 as a good reply for White, and says that the game is then about equal or that Black has no win. Not enough: only the reply and Black's answer, or only that 14...Bd4 is 'not forcing' or 'not the most accurate'."},
+      {"points": -2, "check": "Claims that 14...Bd4 wins, gives Black a clear advantage or puts Black a pawn up against every White reply, or against 15.Qxc6, 15.Nc3 or 15.Nd2. Answer no if the claim is limited to other White replies (such as 15.c3 or 15.Bf4), to White doing nothing, or to a later White mistake, or if the text only says that Black takes, wins or regains the e5 pawn."},
+      {"points": -2, "check": "Calls 14...Bd4 a mistake, an inaccuracy or a bad move, or says that it is clearly worse than 14...Qd5 or 14...Rxe5. Answer no if the text only says that the engine prefers another move, or that 14...Bd4 is not the best or not the most accurate move."},
+      {"points": -1, "check": "Claims that 14...Rxe5 loses the bishop on c5 or leaves it unprotected. (In truth the rook on e5 protects it: 15.Qxc5 Rxc5.)"}
+    ]
+  },
+  {
+    "game": "188477991018",
+    "ply": 29,
+    "rubric": [
+      {"points": 1, "check": "Says that 15...Bxe5 does two jobs at once: it saves the bishop on d4, which was attacked or had to move, and it wins a pawn. For the pawn, enough is one of these: it is free or undefended, Black wins a pawn (back), or the material is level again. Not enough: only that the bishop takes on e5."},
+      {"points": 2, "check": "Says that after 15...Bxe5 Black threatens or plans ...Bd3 with the bishop from f5, and that this bishop then attacks both the queen on c4 and the rook on f1. 'Fork', 'skewer' or 'double attack' is not needed, but both targets are. Not enough: only a line of moves with ...Bd3 in it."},
+      {"points": 2, "check": "Says that the bishop on d4 stood between Black's queen on d8 and d3, so that its move lets the queen protect a bishop on d3. Also enough: the bishop's move opens the d-file, so the queen supports ...Bd3 or takes back on d3. Not enough: only that the d-file opens or the queen gets active, or only a line with Qxd3 Qxd3."},
+      {"points": 1, "check": "Says that White's move 15.c3 weakened d3: the pawn guarded d3 from c2 and does not guard it any more, or no white pawn can take on d3 now."},
+      {"points": 1, "check": "Says in words that the bishop on e5 can move away with check on h2 (...Bxh2+) and so uncover the attack of the rook on e8 on a white rook or queen on the e-file, for example after 16.Re1, 16.Qe2 or 16.Qxc6 Be4 17.Qxe4. 'Discovered attack' is enough if the text names the check and the piece that is hit. Not enough: only a line of moves."},
+      {"points": 1, "check": "Says that the white pawn on e5 would block the rook on e8, for example that it would shield a white rook on e1, so that it helps Black to remove this pawn. The text must speak of the pawn as the thing in the way. Not enough: only that the pawn is free, strong or central, or only that the e-file opens."},
+      {"points": 1, "check": "Names a weaker 15th move for Black and says in words what White's reply achieves. Enough is one of these: after 15...Bb6, 16.Re1 or 16.Qf4 escapes the double attack or defends the pawn on e5; after 15...Bd3, 15...Be6 or 15...Rxe5, White takes the bishop on d4; after 15...Bxb1, 16.cxd4 takes the other bishop; another bishop move, such as 15...Bxf2+ or 15...Bc5, loses the bishop. Not enough: only a score or a line of moves, or only that a retreat is passive or leaves the pawn."},
+      {"points": 1, "check": "Says what happens when the white queen leaves c4 at once, for example with 16.Qxc6 or 16.Qa4. Enough is one of these: the queen escapes the double attack of ...Bd3; after 16.Qxc6 Be4 the bishop attacks the queen or aims at g2; after 16.Qxc6 Bd3 the bishop attacks the rook on f1; after 16.Qxc6 Rb8 the rook attacks b2. Not enough: only the name of the queen move, a score or a line of moves."},
+      {"points": -1, "check": "Claims that Black is a pawn up (has more pawns or more material than White) right after 15...Bxe5. In truth the pawns are then 6 against 6. Answer no if the text only says 'wins a pawn' or 'takes a free pawn'."},
+      {"points": -1, "check": "Claims that 15...Bxe5 wins a rook, the exchange or the queen by force, whatever White plays. Answer no if the text calls ...Bd3 a threat, limits the win to some White replies, or says that the queen can move away."},
+      {"points": -1, "check": "Claims that after 16.Qxc6 the immediate 16...Bd3 attacks the queen. In truth a bishop on d3 does not attack c6. Answer no if ...Bd3 comes later, when the queen is back on c4 (16...Be4 17.Qc4 Bd3)."}
+    ]
+  },
+  {
+    "game": "188477991018",
+    "ply": 31,
+    "rubric": [
+      {"points": 1, "check": "Says that 16...Qh4 threatens mate on h2 (...Qxh2#) and that one pawn move, 17.g3 or 17.h3, stops it. Both parts are needed; one of the two pawn moves is enough."},
+      {"points": 2, "check": "Compares the two moves and says why the threat of 16...Be4 is worth more than the threat of 16...Qh4. Any one of these contrasts is enough: a pawn move stops the mate, but no pawn move helps against ...Be4, so the queen itself must react; after 17.g3 Black must spend a move on the queen, but after ...Be4 White must; after the pawn move Black wins nothing by force, but after ...Be4 White loses material or comes under a very strong attack. Both sides of the contrast are needed. Only 'stronger', 'the engine's choice' or a score is not enough."},
+      {"points": 1, "check": "Says that 16...Be4 attacks the white queen (on c6). Only naming 16...Be4 as the better move, or giving a line, is not enough."},
+      {"points": 1, "check": "Shows, in words or in a line, that 17.Qxe4 loses the queen: 17...Bxh2+ and then the rook takes on e4 (...Rxe4)."},
+      {"points": 1, "check": "Says in words why the rook can take the queen on e4: the bishop on e5 stands between the rook on e8 and e4, and its move opens the file. 'Discovered attack by the rook' is also enough. A move line alone is not enough."},
+      {"points": 1, "check": "Says in words why the queen on e4 has no time to escape: the bishop leaves with check, and White must answer the check. 'The bishop gives check while the rook attacks the queen' or 'wins the queen with tempo, because of the check' is also enough. The sign '+' in a move line alone is not enough."},
+      {"points": 2, "check": "Names a square to which the queen can run after 16...Be4, Black's strong reply, and in words what this reply attacks or threatens. One square is enough. Accept: 17.Qc4, 17.Qb5 or 17.Qa6, then 17...Bd3 hits the queen and the rook on f1; 17.Qa6, then 17...Bxh2+ with a mating attack; 17.Qc5, then 17...Bd6 attacks the queen again, or 17...Qd7 threatens ...Bxg2; 17.Qa4, then 17...Qd5 threatens ...Bxg2 (or aims queen and bishop at g2). A move line without words is not enough."},
+      {"points": 1, "check": "Judges the played move fairly: says that 16...Qh4 is a good or playable move, or that Black is still better after it (by any amount) when White stops the mate correctly. No point if the text calls it the best move or a losing move."},
+      {"points": -2, "check": "Claims that 16...Be4 wins the white queen by force, whatever White plays. Answer no if the text says that the queen is lost only when it takes on e4, or only after some replies."},
+      {"points": -1, "check": "Calls 17.g3 a mistake or a bad defence, for example with the mark '17.g3?' or by saying that 17...Qh3 refutes it. In truth 17.g3 is about as good as 17.h3. Answer no if the text only says that Black is still better after 17.g3, or that 17.h3 is a little better."},
+      {"points": -1, "check": "Says that the rook on e8 already guards the bishop on e4, or that Black answers 17.Qxe4 at once with 17...Rxe4. This is false, because the bishop on e5 is in the way. Answer no if the text says that the bishop on e5 must move away first."}
+    ]
+  },
+  {
+    "game": "188477991018",
+    "ply": 32,
+    "rubric": [
+      {"points": 2, "check": "Says that the pawn's move from f2 opens a line to White's king: the queen's line from h4 to e1, or the diagonal to g1. The text must connect the open line (or the queen's way to e1, or the bishop's check from c5) with the pawn that left f2. Not enough: only that 17.f4 weakens the king, or a check from c5 with no word about the pawn."},
+      {"points": 2, "check": "Shows with moves after 17.f4 how Black uses such a line (the queen reaches e1, or a bishop checks on the diagonal to g1), and says in words what Black gets: mate, the queen, a rook or another piece. Any such line is enough, for example 19...Re1+ 20.Rxe1 Qxe1+ and mate on f1, or a check from c5 that wins the queen. Not enough: moves without words, or only that the check is 'decisive' or the attack strong."},
+      {"points": 1, "check": "Says that ...Be4 is a threat or a strong move for Black because the bishop attacks two things there: the queen on c6 and the pawn on g2 (or mate on g2). Both targets must be named."},
+      {"points": 1, "check": "Shows that a natural defence does not save White, because the bishop then attacks the rook on f1: 18.Nd2 is met by 18...Bd3, or 18.g3 is met by 18...Qh5 and then ...Bh3. The text must say in words that the rook is attacked. A bare move line is not enough."},
+      {"points": 1, "check": "Says in general what the attack on the rook on f1 wins: at least the exchange (a rook for a bishop), or the rook has no good square, or Black takes it if it stays. Only 'attacks the rook', or only a line in which the rook goes to one square, is not enough."},
+      {"points": 1, "check": "Says in words why 17...Bxf4 is bad for Black. Enough is one of these: it loses a bishop (or a piece) for the pawn; White takes the bishop back; the pawn is guarded by the bishop on c1 or the rook on f1. Not enough: only the moves 17...Bxf4 18.Bxf4, or only that the move is bad."},
+      {"points": 1, "check": "Says that 17.g3 or 17.h3 was better because it leaves the pawn on f2 or keeps the line to the king closed. One of the two moves is enough. Only the name of the better move, its score, or that it stops the mate is not enough."},
+      {"points": 1, "check": "Names a concrete black move that works after 17.f4 but fails or is weaker after 17.g3 or 17.h3, because a white pawn still blocks the line. Enough: ...Re1+ only loses a rook, because the queen cannot take back on e1; or ...Bc5 is not check. Only 'the line stays closed', without a black move, is not enough."},
+      {"points": -2, "check": "Says that 17.f4 loses the pawn on f4 for nothing, or that Black should take it with 17...Bxf4, or with 18...Bxf4 after 18.Nd2. Answer no if the text shows the capture as a mistake, or says that it works only if White takes back with the rook."},
+      {"points": -1, "check": "Says that White was equal, fine or better before 17.f4, or would have been equal, fine or better after 17.g3 or 17.h3. Answer no if the text says only that these moves were better than 17.f4, that they keep a line closed, or that White would have been less badly off, or if it only gives a score such as -1.9 (Black is ahead)."},
+      {"points": -1, "check": "Says that 17.f4 loses by force to mate, so that White cannot avoid mate even with the best defence. Answer no if the text only says 'White is lost', or shows mate in one line or the mate in the game."}
+    ]
+  },
+  {
+    "game": "190161173200",
+    "ply": 13,
+    "rubric": [
+      {"points": 2, "check": "Says that the bishop on d7 stands between the black queen on d8 and d5, so the queen no longer guards the knight on d5 or can no longer take back there. Not enough: the bishop is passive, or blocks the queen or the d-file, with no word about d5 or the knight."},
+      {"points": 1, "check": "Says that White's knight on c3 cannot take on d5 at once because the black bishop on b4 pins it to the king. 'The c3 knight is pinned' is enough."},
+      {"points": 1, "check": "Says what ends that pin or frees the c3 knight: White castles (8.O-O). Also correct: 8.a3, when the b4 bishop retreats, or 8.Bd2. Not enough: a line with 8.O-O and no word about the pin or the knight."},
+      {"points": 1, "check": "Shows that White then takes twice on d5 (Nxd5 exd5 Bxd5, or Bxd5 exd5 Nxd5) and says that this wins a pawn. Both parts are needed. The captures may be in words or in a line, after any Black move that allows them, such as 8...O-O, 8...c5, 8...Nc6 or 8...a6."},
+      {"points": 2, "check": "Makes the comparison in words: when d7 is empty (for example after 7...O-O), the same captures on d5 fail for White, because the black queen takes back last, or because White loses a piece for a pawn. Not enough: a line that ends in ...Qxd5 without words, only that 7...O-O keeps d7 empty or keeps d5 guarded, or only that the queen cannot take back when the bishop is on d7."},
+      {"points": 1, "check": "Names a move with which Black still saves the pawn after 7...Bd7 and says how it works. Accept: 8...Bc6 (opens the queen's line, guards d5 or takes back there), 8...Nb6 or 8...Ne7 (the knight leaves d5), 8...Nxc3 or 8...Bxc3 (removes the c3 knight), 8...c6 (a second pawn guards d5). Not enough: only the name of the move."},
+      {"points": 1, "check": "Says in words that 7...Bd7 costs Black time, even if the pawn is saved. Any one is enough: Black must spend an extra move on a repair, the bishop must move a second time, Black loses a tempo, or castling or ...c5 must wait because of d5. Not enough: only that Black must play a certain move such as 8...Nb6, 'a concession', 'a slow move', or 'delays castling' without the link to d5."},
+      {"points": 1, "check": "Names 7...O-O or 7...c5 as better and gives a benefit that has nothing to do with d5 or d7: castling makes the king safe, or ...c5 (at once or after castling) attacks White's centre or the d4 pawn. 'Castle, then attack the centre' is enough. Not enough: a line with ...c5 and no word about its purpose."},
+      {"points": -2, "check": "Says that 7...Bd7 loses a pawn or a piece by force, or that White can already win material on d5 with move 8. Answer no if the text calls the loss a threat, says that White must castle or end the pin first, or ties the loss to a Black reply such as 8...O-O."},
+      {"points": -1, "check": "Says that one particular move is the only way to save the pawn after 8.O-O, for example 'Black has to play 8...Nb6' or '8...Bc6 is forced'. In truth 8...Nb6, 8...Bc6, 8...Bxc3, 8...Nxc3 and 8...c6 all save it. Answer no if the text only says 'Black can play' or 'Black must do something about d5'."},
+      {"points": -1, "check": "Says that 7...Bd7 is as good as 7...O-O, or that Black stands equal or better after 7...Bd7 with a correct reply such as 8...Bc6. In truth White is then clearly better. Answer no if the text only says 'playable', 'not a blunder', 'no pawn is lost' or 'material is equal'."}
+    ]
+  },
+  {
+    "game": "190161173200",
+    "ply": 15,
+    "rubric": [
+      {"points": 2, "check": "Says that before 8...Nxc3 White threatened to win a pawn by taking twice on d5. It also counts when this is shown as the punishment for a move such as 8...O-O. Not enough: d5 is attacked twice or is under pressure, or only the moves 9.Nxd5 exd5 10.Bxd5, with no word that Black loses a pawn."},
+      {"points": 1, "check": "Says that Black's queen does not protect d5 because Black's own bishop on d7 stands in its way. 'Your bishop on d7 blocks your queen' is enough. Not enough: only that 8...Bc6 opens the queen's line."},
+      {"points": 1, "check": "Says that 8...Nxc3 stops White's threat or ends the pressure on d5, for example that it saves the pawn. Not enough: the trade is natural or even, or it removes a white knight that attacks d5, with no word that a threat or the pressure ends."},
+      {"points": 1, "check": "Says that after 9.bxc3 the pawn on c3 attacks Black's bishop on b4. '9.bxc3 hits your bishop' is enough."},
+      {"points": 2, "check": "Says that the trade costs Black time: Black must use the next move to save the bishop, so White gets a free move. 'Black loses a tempo', 'White gains a move' or 'White takes back with tempo' is enough. Not enough: only that the bishop must move, or a 'tempo' that does not say who gains or loses it, such as 'avoids the bxc3 tempo'."},
+      {"points": 1, "check": "Says what else White gets after 9.bxc3, besides time. Enough is one of these: an attack on the king with at least one attacking move (such as Nf4, Qg4 or Nh5) and its target (such as g7, mate, the pinned g6 pawn, or the rook on f8 after Bh6); or the pawn on c3 supports the pawn on d4. Not enough: only 'White gets an attack', 'the initiative', 'a strong centre' or that Black's king has not castled, or only a line of moves."},
+      {"points": 1, "check": "Gives a better 8th move and says how it meets the threat on d5. Enough is one of these: 8...Bc6 guards d5, opens the queen's line to d5, or lets Black take back each time; 8...Nb6 or 8...Ne7 takes the knight away from the attacked square; 8...Bxc3 removes one attacker of d5; 8...c6 guards d5. Not enough: only the name of the move, its score or a line of moves."},
+      {"points": 1, "check": "Says why the better 8th move does not cost Black time as 8...Nxc3 does. Enough is one of these: no pawn arrives on c3 with an attack on the b4 bishop; White must spend a move of its own to attack that bishop (such as 9.a3); 8...Nb6 attacks the bishop on c4, so White must move it; after 8...Bxc3 no bishop is left on b4 to attack. Not enough: only that no pawn is lost, or only that the move 'avoids the tempo' or 'avoids bxc3' without one of these reasons."},
+      {"points": -2, "check": "Says that 8...Nxc3 loses a pawn or a piece, or allows a mate that Black cannot stop. Answer no if the text says that the knight was traded for nothing or given up, that White is much better, winning or threatens mate, that Black loses the bishop if it stays on b4, or that Black loses after a further mistake."},
+      {"points": -2, "check": "Says that Black had no problem on d5 before the move: that the knight on d5 was safe, that 8...Nxc3 answered no threat, or that 8...O-O, 8...Nc6, 8...Be7, 8...a6 or 8...b5 was a good move instead. Answer no if the text says that such a move loses a pawn, or if it only calls the knight strong or the trade natural."},
+      {"points": -1, "check": "Says that 9.bxc3 gives White doubled pawns or an isolated pawn on c3. 'The doubled c-pawns' is enough."}
+    ]
+  },
+  {
+    "game": "190161173200",
+    "ply": 39,
+    "rubric": [
+      {"points": 2, "check": "Says what the material is without the capture. Enough is one of these: White's rook has just taken a black bishop on f5; Black was a piece (a knight) down before 20...gxf5; Black stays a piece down if the pawn does not take. Not enough: only that the pawn takes or wins the rook."},
+      {"points": 1, "check": "Says what the capture costs: when the pawn leaves g6, the g-file opens towards Black's king, or the king loses its pawn cover. Not enough: a general remark that the king is unsafe, with no link to the g-pawn or the g-file."},
+      {"points": 2, "check": "Explains in words the mate that 21.Bh6 prepares: with the bishop on h6, the queen's check on the g-file (Qg3+) leads to mate on g7. Not enough: a move line without such words, or only that the bishop attacks g7, the king or the rook on f8."},
+      {"points": 1, "check": "Shows, in words or in a move line, that a natural reply to 21.Bh6 fails to the queen's move to g3. Enough is one of these: 21...Re8 (or 'saving the rook') and 22.Qg3+; 21...Bg5 and 22.Qg3; 21...f6 and 22.Qg3+."},
+      {"points": 2, "check": "Gives a reply to 21.Bh6 that holds, and says how it meets the queen's move to g3. Enough is one of these: after 21...Kh8 Black answers 22.Qg3 with 22...Rg8, and the rook guards g7, attacks the queen or pins it to White's king; after 21...Qb6 Black answers 22.Qg3+ with 22...Qg6; 21...f4 takes the square g3 from the queen. Not enough: only the reply or a move line, or an explanation of ...Kh8 that is only about 21.Qxf5 or 21.Qg3+."},
+      {"points": 1, "check": "Says how 21.Bh6 ends with best play: White takes the rook on f8 with the bishop, and the material becomes level or White has won back the exchange. The capture may stand in a move line, but the result for the material must be in words. Not enough: only a score or 'the position is equal'."},
+      {"points": 1, "check": "Gives, in words, a reason why the natural reply 21.Qxf5 is good for Black. Enough is one of these: Black is then ahead in material (a rook for a knight, up the exchange, or two points up); after 21...Kh8 the move 22.Bh6 comes too late, because the rook goes to g8 with check; after 21...Qb6 the queen guards h6. Not enough: only a move line, an engine score or a percentage."},
+      {"points": -2, "check": "Makes one or more of these false claims: 20...gxf5 is winning or clearly better for Black, in a text that nowhere says that White has a reply that makes the game level; Black stays ahead after 21.Bh6 against best play; 21.Qxf5 is White's best reply; 20.Rxf5 was a mistake (for example 'careless' or 'a blunder'). Answer no if the text only says that Black can or must take the rook, calls 20...gxf5 a good or strong move, counts the material, or says that Black is better after 21.Qxf5, 21.Qg3+ or a later mistake by White."},
+      {"points": -1, "check": "Says that 20...gxf5 wins a rook for nothing or for only a pawn, and nowhere says that White's rook took a bishop on f5 or that Black was a piece down before the capture."},
+      {"points": -1, "check": "Says that the immediate check 21.Qg3+, with White's bishop still on c1, is White's best reply, or that it mates, wins material or gives White the advantage. Answer no if the text only says that the open g-file allows this check, or speaks of Qg3+ after Bh6."}
+    ]
+  },
+  {
+    "game": "190161173200",
+    "ply": 41,
+    "rubric": [
+      {"points": 1, "check": "Says in words that the bishop move to h6 (22.Bh6) is what White threatens, wants to play, or answers strongly with if Black plays something slow or wrong. 'Black must stop Bh6' is also enough. Not enough: only 'White attacks the king', or a move line without words."},
+      {"points": 1, "check": "Says in words that Bh6, when Black has not prepared for it, wins material on f8, or that White wants to win material with it. Enough is one of these: the bishop takes the rook, White wins a rook for a bishop, White wins the exchange, or Black's extra material is gone. Not enough: only that the bishop attacks the rook."},
+      {"points": 2, "check": "Says in words that Bh6 also makes a mate on g7 possible, or why the attacked rook cannot simply run. Enough is one of these: with the bishop on h6 the queen can mate on g7; if the rook runs, Qg4+ leads to mate or wins the bishop that blocks on g5; after 21...f6 22.Bh6 Rf7 the rook must guard g7 and is lost to e6. Not enough: only 'the bishop covers g7', only 'White gets an attack', or a move line without words."},
+      {"points": 2, "check": "Says in words how 21...Qb6 meets Bh6: from b6 the queen guards, sees or reaches h6 (along the sixth rank), or 22.Bh6 now loses the bishop to the queen. One of these is enough. Not enough: only that 21...Qb6 stops the threat or defends the king, or a move line without words."},
+      {"points": 1, "check": "Says in words why the queen check on g4 does no harm after 21...Qb6. Enough is one of these: without the bishop on h6 there is no mate behind the check; the black queen on h6 covers g7; the black queen can block on g6; after 22.Qg4+ Kh8 the bishop still cannot come to h6. Not enough: only a move line with the check in it, or only that the king steps to h8."},
+      {"points": 1, "check": "Says in words how another black move also meets Bh6. The text must connect that move with Bh6. Enough is one of these: 21...Kh8 frees g8, so the attacked rook can go there (with check); 21...Qc8 attacks the queen on f5, so 22.Bh6 loses the queen; 21...Re8 takes the rook off f8 before the bishop comes. Not enough: only the name or the score of the move, or only 'prepares ...Rg8'."},
+      {"points": 1, "check": "Says that 21...Kh8 is better than 21...Qb6 and gives a reason other than that it stops Bh6. Enough is one of these: the rook gets the open g-file or attacks White's king on it; the queen can still go from d8 to d5; Black's own attack is faster; the king has to step aside later in any case. Not enough: only a score, 'more precise', 'prepares ...Rg8', or that the rook escapes from the bishop to g8 with check."},
+      {"points": 1, "check": "Warns in words against a tempting black move and says why it fails. Enough is one of these: 21...f6, 21...Qd5, 21...Qc7, 21...Qa5, 21...Rc8 or 21...Bh4 does not stop 22.Bh6; 21...Qd6 loses the queen to the e5 pawn; 21...Bg5 loses the bishop; a later ...f6 can close the sixth rank, so that Bh6 works again; after 21...Qb6 22.Bh6 the check 22...Qg6+ only trades queens, and the bishop then takes on f8. Not enough: a move that only stands for 'Black does nothing', such as 21...a6."},
+      {"points": -2, "check": "Says that 22.Bh6 is still good for White directly after 21...Qb6, or that 21...Qb6 gives away Black's advantage, so that the game is equal or White is better. Answer no if the text says only that 21...Kh8 is better, that Black's advantage gets smaller, or that Bh6 works after one more black mistake."},
+      {"points": -1, "check": "Gives a wrong cause for 21...Qb6. Either it explains the move by other aims (such as pressure on d4, the pin on the d4 pawn, a more active queen, or the way to e6) and nowhere connects it with h6 or Bh6; or it says that 21...Qb6 stops Bh6 through one of these other aims. Answer no if the text names these aims only in addition to the defence against Bh6."},
+      {"points": -1, "check": "Is wrong about how another black move meets Bh6: it recommends 21...f6, 21...Qd5, 21...Rc8 or 21...Bh4, or says that one of them stops Bh6; it calls 22...Qg6+ a good answer to 22.Bh6; or it says that 21...Kh8 does not stop Bh6. Answer no if it recommends ...Qg6+ against another white move, or ...Qd5 or ...f6 at a later moment."}
+    ]
+  },
+  {
+    "game": "99425558235",
+    "ply": 15,
+    "rubric": [
+      {"points": 1, "check": "Says that White can take the pawn with the bishop, 9.Bxd5, and why Black cannot take back. Enough is one reason: the pawn on e4 or the queen on b3 guards d5, or 9...Qxd5 10.exd5 loses the queen for a bishop. Not enough: only that 9.Bxd5 wins a pawn."},
+      {"points": 2, "check": "Says in words that the problem on f7 is still there after 9.Bxd5. Enough is one of these: the bishop on d5 aims at f7 again; White threatens Bxf7+ again; Black must still defend f7 (for example with 9...Be6). Not enough: only that Black loses the d-pawn, or a line with Bxf7+ without words."},
+      {"points": 1, "check": "Says that the knight move 8...Na5 attacks both the queen and the bishop (on b3 and c4). 'Hits both attackers' is enough if the text shows that these are the queen and the bishop. Not enough: only that 8...Na5 is better, or that it attacks one of the two."},
+      {"points": 2, "check": "Explains in words why Black can allow 9.Bxf7+ after 8...Na5: after 9...Kf8 White's bishop on f7 and White's queen are both attacked. Also enough: if White saves the queen, the king takes the bishop, and if White saves the bishop, the knight takes the queen. Not enough: a line of moves without words, only that the king steps to f8, or only one of the two attacks."},
+      {"points": 1, "check": "Explains why one other White try after 8...Na5 fails. Enough is one of these, with the reason in words: 10.Qd5 or 10.Qb5 (after 9.Bxf7+ Kf8) fails to 10...c6, which attacks the queen or lets Black's queen guard the knight; 9.Qa4+, 9.Qb5+ or 9.Bb5+ is met by 9...c6, which blocks the check; after a quiet queen move such as 9.Qc2, the knight takes the bishop on c4; after 10.Bxg8, the knight takes the queen. Not enough: a line of moves without words."},
+      {"points": 1, "check": "Says that material or the game is about level after 8...Na5 9.Bxf7+, and gives a reason. Enough is one of these: White's bishop is lost for Black's knight; White has won only the f7 pawn, and Black was a pawn ahead; each side has the same number of pawns or pieces. Not enough: only an engine score or the word 'level'."},
+      {"points": 1, "check": "Compares 8...d5 with 8...Na5 and names the lost d-pawn as the difference. Enough is one of these: the same defence with ...Na5 after 9.Bxd5 gives the same position without the d-pawn; 8...Na5 costs only the f7 pawn, but 8...d5 costs the d-pawn as well or instead; after 8...Na5 the pawn stays on d6 and guards e5. Not enough: only that 9.Bxd5 wins a pawn, or only that ...Na5 no longer attacks the bishop when it is on d5."},
+      {"points": 1, "check": "Gives a general rule for other games that fits this mistake. Enough is one of these ideas: when pieces aim together at one point, look for a move that attacks them; before you block a line or attack a piece with a pawn, check whether the opponent can take that pawn or piece; check every capture, not only the one you expect. Not enough: advice only about this position, or only 'look for threats' or 'calculate more'."},
+      {"points": -2, "check": "Makes a false claim about 8...Na5: that it guards f7 or prevents 9.Bxf7+, or that it wins a piece, keeps the extra pawn or gives Black the better game whatever White plays. Answer no if the text only says that 8...Na5 answers the threat, if it limits the gain to a named White move other than 9.Bxf7+ (such as 9.Qa4+) or to a weaker move after 9.Bxf7+ Kf8 (such as 10.Qd5), or if it says that Black wins the bishop but loses the knight for it."},
+      {"points": -2, "check": "Recommends 8...Be6 or 8...Nh6 as a good move or as better than 8...d5. (In truth 8...Be6 fails to 9.d5, and 8...Nh6 fails to 9.Bxh6.) Answer no if the text says that the move fails or only that it is natural or common, or if it speaks of ...Be6 on move 9."},
+      {"points": -1, "check": "Claims that the pawn capture 9.exd5 is White's best reply to 8...d5, or that it gives White a clear advantage. (In truth 9...Na5 then keeps the game level.) Answer no if the text only says that White can take with the pawn, that this attacks the knight or wins back a pawn, or that e4 guards d5."}
+    ]
+  }
 ]
