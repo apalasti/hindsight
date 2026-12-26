@@ -73,6 +73,66 @@ def test_unreadable_move_list(tmp_path: Path, games: Path) -> None:
         evaluate.read_moves(tmp_path / "none.json", games, "palastiandras")
 
 
+@pytest.mark.parametrize(
+    ("text", "mentions"),
+    [
+        ("[7...b5](move:b5) hits the [c4 bishop](sq:c4).", []),
+        ("[20.Rxf5](move:@game:38), then [9.bxc3](move:Nxc3,bxc3)", []),
+        ("**20...gxf5** and 21.Nxd4!", ["gxf5", "Nxd4"]),
+        ("the e2 knight, on the b6-g1 diagonal", ["e2", "b6", "g1"]),
+        (
+            "O-O, O-O-O, Rac8, R1e2, Qb3+, exd8=Q# or a1=N",
+            ["O-O", "O-O-O", "Rac8", "R1e2", "Qb3", "exd8=Q", "a1=N"],
+        ),
+        ("The c-file, the g-pawn, +4.8, 0.0 and 10 points", []),
+        ("[e4](https://example.com)", ["e4"]),
+    ],
+)
+def test_unlinked(text: str, mentions: list[str]) -> None:
+    assert evaluate.unlinked(text) == mentions
+
+
+LINES_RESULT = (
+    "Black to move. Scores are from White's view.\n"
+    "cp -311: g5 Bxg5 hxg5\n"
+    "mate -3: Qxh2+ Kf1 Qh1#"
+)
+CALL = ({"path": ["b5"]}, LINES_RESULT)
+
+
+@pytest.mark.parametrize(
+    ("lines", "calls", "count"),
+    [
+        (["b5"], [CALL], 0),
+        (["b5 g5"], [CALL], 0),
+        (["b5 g5 Bxg5 hxg5"], [CALL], 0),
+        (["b5 g5 Bxg5 hxg5 Nf3"], [CALL], 1),
+        (["g5"], [CALL], 1),
+        (["b5 Qxh2 Kf1+ Qh1!?"], [CALL], 0),
+        (["Qb3 a6"], [({"path": ["Qb3+", "a6"]}, LINES_RESULT)], 0),
+        (["b5"], [({"path": ["b5"]}, "error: illegal move 'b5'")], 1),
+        (["b5"], [({"path": ["b5"]}, "The game is over here (0-1).")], 0),
+        (["b5 g5"], [({"path": ["b5"]}, "The game is over here (0-1).")], 1),
+        (["b5"], [({"INVALID_JSON": "{"}, [{"type": "json_invalid"}])], 1),
+        (["b5"], [({"path": 3}, LINES_RESULT)], 1),
+        (["b5"], [({"path": ["b5"]}, None)], 1),
+        (["b5"], [], 1),
+        ([], [], 0),
+        (["b5 g5", "a3", "e4", "c4"], [CALL, ({"path": ["a3"]}, LINES_RESULT)], 2),
+    ],
+)
+def test_unchecked(
+    lines: list[str], calls: list[tuple[object, object]], count: int
+) -> None:
+    blocks = [
+        {"type": "line", "moves": [{"san": san} for san in line.split()]}
+        for line in lines
+    ]
+    text = {"type": "text", "text": "e4"}
+    sections = [{"heading": "h", "blocks": [text, *blocks]}]
+    assert evaluate.unchecked(sections, calls) == count
+
+
 @pytest.fixture
 def cli_env(tmp_path: Path, games: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     for name in list(os.environ):
@@ -156,6 +216,7 @@ def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         return ModelResponse(parts=[TextPart("not json")])
     replies = (
         ToolCallPart("view_board", {"path": []}),
+        ToolCallPart("stockfish", {"path": ["b5", "Bb3"]}),
         TextPart("not json"),
         TextPart(json.dumps(OUTPUT)),
     )
@@ -228,6 +289,7 @@ def test_evaluation_run(
     }
     assert run.data.metrics["parses/mean"] == pytest.approx(1 / 3)
     assert run.data.metrics["words/mean"] == 9
+    assert run.data.metrics["unchecked_lines/mean"] == 1
 
     traces = mlflow.search_traces(locations=[experiment], return_type="list")
     assert len(traces) == 3
@@ -241,9 +303,10 @@ def test_evaluation_run(
         ops = [s.get_attribute("gen_ai.operation.name") for s in spans.values()]
         good = root.inputs["ply"] == 13
         assert ops.count("invoke_agent") == 1
-        assert ops.count("chat") == (3 if good else 4)
+        assert ops.count("chat") == 4
         assert sum("draft" in s.name for s in spans.values()) == (2 if good else 4)
         assert sum("view_board" in s.name for s in spans.values()) == int(good)
+        assert sum("stockfish" in s.name for s in spans.values()) == int(good)
         chats = [
             s
             for s in spans.values()
@@ -256,7 +319,14 @@ def test_evaluation_run(
         assert "the answer is not valid JSON" in conversation
         values = {a.name: a.value for a in trace.info.assessments}
         assert values["parses"] is good
-        assert values["tool_calls"] == int(good)
+        assert values["tool_calls"] == (2 if good else 0)
         assert values.get("words") == (9 if good else None)
+        assert values["seconds"] == trace.info.execution_duration / 1000 > 0
+        assert values["output_tokens"] == sum(
+            s.get_attribute("gen_ai.usage.output_tokens") for s in chats
+        )
+        assert values["output_tokens"] > 0
+        assert values.get("unlinked_mentions") == (0 if good else None)
+        assert values.get("unchecked_lines") == (1 if good else None)
         assert not [a for a in trace.info.assessments if a.error]
         assert ("errors" in root.outputs) is not good

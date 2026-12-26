@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import urllib.request
 from http.client import HTTPException
 from pathlib import Path
@@ -35,6 +36,13 @@ from scripts.mlflow_convert import DEFAULT_URL, chat_messages, system_messages
 
 DEFAULT_MOVES = Path(__file__).resolve().parents[1] / "config" / "evaluation.json"
 EXPERIMENT = "prompt-evaluation"
+
+LINK = re.compile(r"\[[^\]]*\]\((?:move|sq):[^)]*\)")
+MOVE_OR_SQUARE = re.compile(
+    r"(?<![A-Za-z0-9])"
+    r"(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|(?:[a-h]x)?[a-h][1-8](?:=[QRBN])?)"
+    r"(?![A-Za-z0-9])"
+)
 
 log = logging.getLogger("hindsight.evaluate")
 
@@ -114,6 +122,103 @@ class ChatMessages(SpanProcessor):
             span.set_attribute("mlflow.chat.messages", json.dumps(chat))
 
 
+def unlinked(text: str) -> list[str]:
+    """The moves and squares of a Markdown text that are not in a move: or sq: link."""
+    return MOVE_OR_SQUARE.findall(LINK.sub(" ", text))
+
+
+def bare(sans: list[str]) -> list[str]:
+    return [san.rstrip("+#!?") for san in sans]
+
+
+def known_lines(arguments: object, result: object) -> list[list[str]]:
+    """The lines one stockfish call showed; none if the call failed."""
+    path = arguments.get("path") if isinstance(arguments, dict) else None
+    if not isinstance(path, list) or not all(isinstance(san, str) for san in path):
+        return []
+    if not isinstance(result, str) or result.startswith("error:"):
+        return []
+    rows = (row.partition(": ") for row in result.splitlines())
+    return [bare(path), *(bare(path + sans.split()) for _, sep, sans in rows if sep)]
+
+
+def unchecked(sections: list[dict], calls: list[tuple[object, object]]) -> int:
+    """The number of line blocks that no stockfish call supports."""
+    known = [line for call in calls for line in known_lines(*call)]
+    lines = (
+        bare([move["san"] for move in block["moves"]])
+        for section in sections
+        for block in section["blocks"]
+        if block["type"] == "line"
+    )
+    return sum(all(k[: len(line)] != line for k in known) for line in lines)
+
+
+def parses(outputs: dict) -> bool:
+    return "errors" not in outputs
+
+
+def tool_calls(trace: Any) -> int:
+    # pydantic-ai's execute_tool span of the output parser has no call id
+    return sum(
+        span.get_attribute("gen_ai.operation.name") == "execute_tool"
+        and span.get_attribute("gen_ai.tool.call.id") is not None
+        for span in trace.data.spans
+    )
+
+
+def words(outputs: dict) -> int | None:
+    # no value, so that a failed row neither looks short nor lowers the mean
+    if "errors" in outputs:
+        return None
+    return sum(
+        len(block["text"].split())
+        for section in outputs["sections"]
+        for block in section["blocks"]
+        if block["type"] == "text"
+    )
+
+
+def seconds(trace: Any) -> float | None:
+    duration = trace.info.execution_duration
+    return None if duration is None else duration / 1000
+
+
+def output_tokens(trace: Any) -> int:
+    return sum(
+        span.get_attribute("gen_ai.usage.output_tokens") or 0
+        for span in trace.data.spans
+        if span.get_attribute("gen_ai.operation.name") == "chat"
+    )
+
+
+def unlinked_mentions(outputs: dict) -> int | None:
+    if "errors" in outputs:
+        return None
+    return sum(
+        len(unlinked(text))
+        for section in outputs["sections"]
+        for text in (
+            section["heading"],
+            *(b["text"] for b in section["blocks"] if b["type"] == "text"),
+        )
+    )
+
+
+def unchecked_lines(outputs: dict, trace: Any) -> int | None:
+    if "errors" in outputs:
+        return None
+    calls = [
+        (
+            span.get_attribute("gen_ai.tool.call.arguments"),
+            span.get_attribute("gen_ai.tool.call.result"),
+        )
+        for span in trace.data.spans
+        if span.get_attribute("gen_ai.tool.name") == "stockfish"
+    ]
+    return unchecked(outputs["sections"], calls)
+
+
 def evaluate(
     name: str,
     moves: Moves,
@@ -135,7 +240,6 @@ def evaluate(
         MLFLOW_DISABLE_AGENT_HINT="1",
     )
     import mlflow
-    from mlflow.entities import Trace
     from mlflow.genai.scorers import scorer
     from mlflow.tracing.provider import get_bridged_tracer_provider
 
@@ -165,31 +269,6 @@ def evaluate(
         parsed.append((game, ply))
         return explanation.model_dump()
 
-    @scorer
-    def parses(outputs: dict) -> bool:
-        return "errors" not in outputs
-
-    @scorer
-    def tool_calls(trace: Trace) -> int:
-        # pydantic-ai's execute_tool span of the output parser has no call id
-        return sum(
-            span.get_attribute("gen_ai.operation.name") == "execute_tool"
-            and span.get_attribute("gen_ai.tool.call.id") is not None
-            for span in trace.data.spans
-        )
-
-    @scorer
-    def words(outputs: dict) -> int | None:
-        # no value, so that a failed row neither looks short nor lowers the mean
-        if "errors" in outputs:
-            return None
-        return sum(
-            len(block["text"].split())
-            for section in outputs["sections"]
-            for block in section["blocks"]
-            if block["type"] == "text"
-        )
-
     with mlflow.start_run(run_name=name):
         mlflow.log_params(
             {
@@ -201,7 +280,18 @@ def evaluate(
         mlflow.genai.evaluate(
             data=[{"inputs": {"game": g.id, "ply": ply}} for g, ply in moves],
             predict_fn=predict,
-            scorers=[parses, tool_calls, words],
+            scorers=[
+                scorer(score)
+                for score in (
+                    parses,
+                    tool_calls,
+                    words,
+                    seconds,
+                    output_tokens,
+                    unlinked_mentions,
+                    unchecked_lines,
+                )
+            ],
         )
     return experiment.experiment_id, len(parsed)
 
